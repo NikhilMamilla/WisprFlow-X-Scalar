@@ -2,23 +2,25 @@ import { useEffect, useState } from 'react'
 import DiagnosticPage from './DiagnosticPage'
 import Flow from './Flow'
 import Landing from './landing/Landing'
+import AboutPage from './screens/AboutPage'
 
-function useHash(): string {
-  const [hash, setHash] = useState(window.location.hash)
+function usePath(): string {
+  const [path, setPath] = useState(window.location.pathname)
   useEffect(() => {
-    const onChange = () => setHash(window.location.hash)
-    window.addEventListener('hashchange', onChange)
-    return () => window.removeEventListener('hashchange', onChange)
+    const onChange = () => setPath(window.location.pathname)
+    window.addEventListener('popstate', onChange)
+    return () => window.removeEventListener('popstate', onChange)
   }, [])
-  return hash
+  return path
 }
 
 // Landing is the citizen's entry point. The existing voice journey keeps its
 // own screens and stays the only place that collects a profile.
 function App() {
-  const hash = useHash()
-  if (hash === '#/diagnostic') return <DiagnosticPage />
-  if (hash.startsWith('#/start')) return <Flow />
+  const path = usePath()
+  if (path === '/diagnostic') return <DiagnosticPage />
+  if (path.startsWith('/about')) return <AboutPage />
+  if (path.startsWith('/start')) return <Flow />
   return <Landing />
 }
 

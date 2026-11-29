@@ -1,4 +1,5 @@
 import { SCHEMES, locationSensitive, type MatchResult, type Profile } from '../core'
+import Button from '../components/Button'
 import { t, type StringLang } from '../i18n/strings'
 import { documentNames, formatCheckedOn, schemeBenefit, schemeName } from './localize'
 import './ResultsScreen.css'
@@ -182,13 +183,13 @@ export default function ResultsScreen({
         )
       })}
       <div className="results-actions">
-        <button type="button" className="btn btn-primary" onClick={onViewSheet}>
+        <Button variant="primary" onClick={onViewSheet}>
           {t(lang, 'results_cta_sheet')}
-        </button>
+        </Button>
         {geographyMatters && onChangeLocation && (
-          <button type="button" className="btn btn-secondary" onClick={onChangeLocation}>
+          <Button variant="secondary" onClick={onChangeLocation}>
             {t(lang, 'results_change_location')}
-          </button>
+          </Button>
         )}
       </div>
     </div>

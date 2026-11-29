@@ -6,22 +6,22 @@ const html = renderToStaticMarkup(<Landing />)
 
 describe('landing page', () => {
   it('states the product promise and the primary action', () => {
-    expect(html).toContain('Government benefits shouldn')
+    expect(html).toContain('Speak your rights')
     expect(html).toContain('Find schemes for me')
-    expect(html).toContain('href="#/start"')
+    expect(html).toContain('href="/start"')
   })
 
   it('explains how it works and the limits honestly', () => {
     expect(html).toContain('How it works')
-    expect(html).toContain('Seven schemes in this version')
-    expect(html).toContain('Guidance, not a government decision')
+    expect(html).toContain('Seven schemes, fully explained')
+    expect(html).toContain('not a government decision')
     expect(html).toContain('not an official government service')
   })
 
   it('lists every scheme in the dataset without inventing eligibility', () => {
-    const cards = html.match(/class="lp-scheme"/g) ?? []
+    const cards = html.match(/class="lp-scheme-card"/g) ?? []
     expect(cards.length).toBe(7)
-    expect(html).toContain('Eligibility is only decided after your answers')
+    expect(html).toContain('Nothing here decides your eligibility until you answer')
     expect(html).not.toContain('You qualify')
   })
 

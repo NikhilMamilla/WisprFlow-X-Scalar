@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Profile } from '../core'
 import { t, type StringLang } from '../i18n/strings'
 import { sampleStoryFor } from '../voice/languages'
+import Button from '../components/Button'
 import DotField from '../components/DotField'
 import Waveform from '../components/Waveform'
 import ProfileChips from './ProfileChips'
@@ -29,7 +30,21 @@ export default function StoryScreen({
   const [sampleIndex, setSampleIndex] = useState(0)
   const [typed, setTyped] = useState('')
 
-  function submitTyped() {
+  // One Submit button does three jobs, in order: while the mic is still
+  // listening, stop it and send whatever was heard (same as tapping the mic
+  // a second time). If the session already ended by itself — Android Chrome
+  // does this after a short pause — the heard text is sitting in `interim`
+  // but was never handed off anywhere, so send that next. Only then fall
+  // back to the typed box.
+  function submit() {
+    if (listening) {
+      onMicTap()
+      return
+    }
+    if (interim.trim()) {
+      onSubmitText(interim.trim())
+      return
+    }
     if (!typed.trim()) return
     onSubmitText(typed.trim())
     setTyped('')
@@ -80,17 +95,21 @@ export default function StoryScreen({
             onChange={(e) => setTyped(e.target.value)}
             placeholder={t(lang, 'type_instead_placeholder')}
             rows={3}
+            disabled={listening}
           />
           <div className="fallback-buttons">
-            <button type="button" className="btn btn-primary" onClick={submitTyped}>
+            <Button variant="primary" onClick={submit}>
               {t(lang, 'submit_label')}
-            </button>
-            <button type="button" className="btn btn-secondary" onClick={() => {
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
                 onSubmitText(sampleStoryFor(lang, sampleIndex))
                 setSampleIndex((n) => n + 1)
-              }}>
+              }}
+            >
               {t(lang, 'play_sample_label')}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

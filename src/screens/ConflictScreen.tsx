@@ -1,3 +1,4 @@
+import Button from '../components/Button'
 import { t, type StringLang } from '../i18n/strings'
 import './ConflictScreen.css'
 
@@ -20,9 +21,9 @@ export default function ConflictScreen({
       </p>
       <div className="conflict-buttons">
         {values.map((v) => (
-          <button key={String(v)} type="button" className="btn btn-primary" onClick={() => onPick(v)}>
+          <Button key={String(v)} variant="primary" onClick={() => onPick(v)}>
             {String(v)}
-          </button>
+          </Button>
         ))}
       </div>
     </div>

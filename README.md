@@ -4,6 +4,14 @@
 
 Built for Scaler x Wispr Flow "India Runs on Voice", Round 2 (Team Abhyudaya).
 
+**Why it matters:** eligibility rules for welfare schemes are scattered across government sites, forms and offices, written for people who can read and navigate them confidently. A street vendor or construction worker often can't take that for granted, and mistyping or misunderstanding a rule can cost a day's wages chasing a scheme they never qualified for. Haq Bolo turns "which schemes am I actually eligible for" into a conversation in the worker's own language, answered by code that explains its reasoning instead of a model that might guess.
+
+**At a glance:**
+- Voice-first in Hindi, Telugu and Hinglish — speaks, listens, and falls back to typed input or a sample story with zero setup.
+- Eligibility is **deterministic, rule-based code** over a hand-verified dataset — never an LLM decision, so a result can always be traced back to the exact rule and source behind it.
+- Runs with **zero secrets**: `docker compose up`, no `.env`, no API key, no account.
+- 727 automated tests, clean type-check, and the full voice flow verified on a real Android phone and a laptop (`docs/VOICE_FINDINGS.md`, `docs/MANUAL_TESTS.md`).
+
 ## Run it
 
 ```
@@ -20,6 +28,8 @@ npm run dev
 ```
 
 The production server (`npm run build && npm run server`) serves the built frontend and `GET /healthz`.
+
+**Testing the mic on a phone:** Chrome refuses `getUserMedia`/`SpeechRecognition` on any origin that isn't `https://` or `localhost` — a plain `http://<laptop-lan-ip>:5173` address fails with a `not-allowed` error and no permission prompt at all. To test on a real phone against your dev server, tunnel it over HTTPS (e.g. `ngrok http 5173`) and use the printed `https://*.ngrok-free.app` address instead. Vite's `server.allowedHosts` in `vite.config.ts` already allows `.ngrok-free.app`/`.ngrok-free.dev` hostnames for this.
 
 ## What it does
 
@@ -74,7 +84,7 @@ One invalid scheme rejects the whole batch and leaves the catalogue untouched. A
 
 ## Research register
 
-Schemes are researched before they are imported, and that work has its own register: `data/research/records.json` holds research records, a source register and coverage claims. It is not part of the app bundle and it does not change the six bundled schemes.
+Schemes are researched before they are imported, and that work has its own register: `data/research/records.json` holds research records, a source register and coverage claims. It is not part of the app bundle and it does not change the seven bundled schemes.
 
 A record moves through `DISCOVERED`, `CATALOGUED`, `SOURCE_IDENTIFIED`, `OFFICIALLY_VERIFIED`, `ELIGIBILITY_VERIFIED`, `READY_FOR_IMPORT` and `IMPORTED` (with `NEEDS_RESEARCH`, `CONFLICTING`, `OUTDATED`, `CLOSED` for exceptions). Reaching a status never implies eligibility was verified: that needs evidence, and a status change never alters the verification status. Relationships between records (`STATE_IMPLEMENTATION_OF`, `STATE_TOPUP_OF`, `DUPLICATE_RECORD`, ...) are recorded explicitly; nothing merges because two names look alike. An aggregator portal may be a discovery source but cannot serve as eligibility evidence.
 
@@ -88,7 +98,7 @@ npm run research -- show research-eshram
 npm run research -- export --out research-export.json
 ```
 
-The first campaign covered Telangana: 23 state records and an evidence audit of the six central schemes ([docs/RESEARCH_TELANGANA.md](docs/RESEARCH_TELANGANA.md)). A discovery expansion then catalogued 59 more programmes from official pages ([docs/RESEARCH_TELANGANA_DISCOVERY.md](docs/RESEARCH_TELANGANA_DISCOVERY.md)), so the register now holds 88 records: 75 Telangana state and 13 central. A verification pass then took 20 of those records to evidence-backed status, 6 of them fully verified ([docs/RESEARCH_VERIFICATION_M9_3.md](docs/RESEARCH_VERIFICATION_M9_3.md)). Only the original six central schemes are in the eligibility catalogue; every Telangana record is research, not catalogue data.
+The first campaign covered Telangana: 23 state records and an evidence audit of the six central schemes ([docs/RESEARCH_TELANGANA.md](docs/RESEARCH_TELANGANA.md)). A discovery expansion then catalogued 59 more programmes from official pages ([docs/RESEARCH_TELANGANA_DISCOVERY.md](docs/RESEARCH_TELANGANA_DISCOVERY.md)), so the register now holds 88 records: 75 Telangana state and 13 central. A verification pass then took 20 of those records to evidence-backed status, 6 of them fully verified ([docs/RESEARCH_VERIFICATION_M9_3.md](docs/RESEARCH_VERIFICATION_M9_3.md)). Only the seven schemes already in `data/schemes.json` (six central plus the one imported Telangana record) are in the eligibility catalogue; every other Telangana record is research, not catalogue data.
 
 Coverage statuses are `COVERED`, `PARTIAL`, `NOT_RESEARCHED`, `NONE_FOUND` and `NEEDS_MORE_RESEARCH`. `NONE_FOUND` records that a search found nothing; it is never proof that no scheme exists, and the report says so. Counts come only from the register. Discovery and research are counted separately: a programme seen once on a listing page is a discovery, not coverage. No state other than Telangana has research yet, and no district has been studied.
 

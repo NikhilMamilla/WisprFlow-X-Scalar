@@ -1,16 +1,37 @@
 .about-screen {
-  max-width: 480px;
+  max-width: 1200px;
+  width: 100%;
   margin: 0 auto;
   padding: var(--page-padding);
   background: var(--cream);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
 }
 
 .about-screen p {
   font-size: var(--fs-body);
   color: var(--ink2);
-  margin: 16px 0;
+  margin: 12px 0;
+  line-height: 1.6;
+  text-align: left;
+  width: 100%;
+}
+
+.about-screen h1 {
+  width: 100%;
+  text-align: left;
+}
+
+.about-screen .eyebrow {
+  width: 100%;
+  text-align: left;
 }
 
 .about-screen .btn {
-  margin-top: 16px;
+  margin-top: 12px;
+  flex-shrink: 0;
+  max-width: 280px;
+  width: 280px;
 }

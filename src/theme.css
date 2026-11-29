@@ -70,7 +70,40 @@ body {
 
 html {
   overflow-y: auto;
-  scrollbar-gutter: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+}
+
+/* Custom Scrollbar Styling */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--cream2);
+  border-left: 1px solid var(--line);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ink2);
+  border: 2px solid var(--cream2);
+  border-radius: 6px;
+  transition: background 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: var(--blue);
+}
+
+/* Firefox scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink2) var(--cream2);
 }
 
 body {
@@ -81,6 +114,7 @@ body {
   background: var(--cream);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
 }
 
 h1,
@@ -288,7 +322,9 @@ h3 {
   }
 }
 
-/* hello bubbles (Language screen) */
+/* hello bubbles (Language screen): a simple centered row on narrow phones
+   (most of this app's real traffic), scattered floating stickers once
+   there's room to spare (see the min-width rule below). */
 .hello-bubbles {
   display: flex;
   flex-wrap: wrap;
@@ -296,36 +332,51 @@ h3 {
   justify-content: center;
   position: relative;
   z-index: 1;
+  margin-bottom: var(--sp-1);
 }
 .hello-bubble {
   display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
   background: var(--cream);
   color: var(--ink);
+  border: 2px solid var(--bubble-accent, var(--ink));
   border-radius: var(--radius-pill);
   padding: var(--sp-1) var(--sp-2);
   font-family: var(--font-body);
-  animation: bob 3.4s var(--ease) infinite;
-}
-.hello-bubble .word {
   font-size: var(--fs-small);
   font-weight: 600;
-}
-.hello-bubble .label {
-  font-size: var(--fs-meta);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--ink2);
+  animation: bob 3.4s var(--ease) infinite;
 }
 @keyframes bob {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translateY(0) rotate(0);
   }
   50% {
-    transform: translateY(-6px);
+    transform: translateY(-6px) rotate(var(--bubble-rotate, 0deg));
+  }
+}
+
+@media (min-width: 600px) {
+  .hello-bubbles {
+    position: absolute;
+    inset: 0;
+    margin-bottom: 0;
+    pointer-events: none;
+  }
+  .hello-bubble {
+    position: absolute;
+    transform: rotate(var(--bubble-rotate, 0deg));
+    box-shadow: var(--shadow);
+    animation: bob-scatter 4.2s var(--ease) infinite;
+  }
+  @keyframes bob-scatter {
+    0%,
+    100% {
+      transform: translateY(0) rotate(var(--bubble-rotate, 0deg));
+    }
+    50% {
+      transform: translateY(-10px) rotate(calc(var(--bubble-rotate, 0deg) * -1));
+    }
   }
 }
 
@@ -342,6 +393,28 @@ h3 {
   font-size: var(--fs-h3);
   position: relative;
   z-index: 1;
+}
+
+.header-back {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: var(--sp-1);
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font-size: var(--fs-h3);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.app-logo {
+  display: block;
+  width: auto;
+  height: var(--sp-5);
+  object-fit: contain;
 }
 .app-footer {
   display: flex;

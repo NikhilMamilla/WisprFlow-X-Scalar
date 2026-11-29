@@ -1,4 +1,5 @@
 import { SCHEMES, type MatchResult, type Profile } from '../core'
+import Button from '../components/Button'
 import { t, type StringLang } from '../i18n/strings'
 import { CHIP_ORDER, chipLabel, chipParts } from './ProfileChips'
 import { documentNames, formatCheckedOn, schemeName } from './localize'
@@ -36,12 +37,12 @@ export default function SheetScreen({
   return (
     <div className="sheet-screen">
       <div className="sheet-actions no-print">
-        <button type="button" className="btn btn-secondary" onClick={onBack}>
+        <Button variant="secondary" onClick={onBack}>
           {t(lang, 'back_label')}
-        </button>
-        <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+        </Button>
+        <Button variant="primary" onClick={() => window.print()}>
           {t(lang, 'print_label')}
-        </button>
+        </Button>
       </div>
 
       <div className="sheet-page">

@@ -1,0 +1,25 @@
+.language-switch {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-1);
+  margin-bottom: var(--sp-2);
+}
+
+.language-switch-btn {
+  min-height: 44px;
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--cream2);
+  color: var(--ink2);
+  border: 2px solid transparent;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.language-switch-btn--active {
+  background: var(--cream);
+  color: var(--ink);
+  border-color: var(--ink);
+}

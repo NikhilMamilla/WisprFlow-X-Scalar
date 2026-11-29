@@ -93,6 +93,11 @@
   resize: vertical;
 }
 
+.type-box:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .fallback-buttons {
   display: flex;
   flex-direction: column;

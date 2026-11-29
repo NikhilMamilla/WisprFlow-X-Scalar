@@ -1,3 +1,4 @@
+import Button from '../components/Button'
 import { t, type StringLang } from '../i18n/strings'
 import './AboutScreen.css'
 
@@ -9,9 +10,9 @@ export default function AboutScreen({ lang, onBack }: { lang: StringLang; onBack
       <p>{t(lang, 'about_honesty_schemes')}</p>
       <p>{t(lang, 'about_honesty_decision')}</p>
       <p>{t(lang, 'about_honesty_voice')}</p>
-      <button type="button" className="btn btn-secondary" onClick={onBack}>
+      <Button variant="secondary" onClick={onBack}>
         {t(lang, 'back_label')}
-      </button>
+      </Button>
     </div>
   )
 }

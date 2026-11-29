@@ -28,6 +28,11 @@ describe('parseYesNo', () => {
     expect(parseYesNo('haan nahi')).toBe('no')
   })
 
+  it('a full sentence with haan/haan still reads as yes', () => {
+    expect(parseYesNo('haan mere pass hai')).toBe('yes')
+    expect(parseYesNo('हाँ मेरे पास है')).toBe('yes')
+  })
+
   it('unknown text returns null', () => {
     expect(parseYesNo('pata nahi kya bolu')).toBe('no') // contains "nahi"
     expect(parseYesNo('kal milte hain')).toBeNull()

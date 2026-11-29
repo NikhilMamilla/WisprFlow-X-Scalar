@@ -1,0 +1,14 @@
+.app-btn {
+  width: 100%;
+  max-width: 420px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.app-btn--primary {
+  min-height: 56px;
+}
+
+.app-btn--secondary {
+  min-height: 48px;
+}

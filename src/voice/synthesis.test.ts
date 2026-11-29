@@ -23,7 +23,12 @@ describe('chooseSpeech', () => {
     expect(chooseSpeech('te-IN', [voice('en-IN'), voice('hi-IN')])).toEqual({ kind: 'text_only' })
   })
 
-  it('en-IN with no matching voice is text only (no further fallback)', () => {
-    expect(chooseSpeech('en-IN', [voice('hi-IN')])).toEqual({ kind: 'text_only' })
+  it('en-IN (Hinglish) prefers a hi-IN voice over its own en-IN one', () => {
+    expect(chooseSpeech('en-IN', [voice('hi-IN'), voice('en-IN')])).toEqual({ kind: 'voice', speakLang: 'hi-IN' })
+    expect(chooseSpeech('en-IN', [voice('hi-IN')])).toEqual({ kind: 'voice', speakLang: 'hi-IN' })
+  })
+
+  it('en-IN with neither hi nor en voice is text only', () => {
+    expect(chooseSpeech('en-IN', [voice('te-IN')])).toEqual({ kind: 'text_only' })
   })
 })

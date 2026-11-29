@@ -17,6 +17,7 @@ import { recognitionLocaleFor } from './voice/languages'
 import { cancel, chooseSpeech, getAllVoices, isSynthesisSupported, onVoicesChanged, speak } from './voice/synthesis'
 import Footer from './components/Footer'
 import Header from './components/Header'
+import LanguageSwitch from './components/LanguageSwitch'
 import WhatIUnderstood from './components/WhatIUnderstood'
 import AboutScreen from './screens/AboutScreen'
 import ConflictScreen from './screens/ConflictScreen'
@@ -34,9 +35,11 @@ const CONFIDENCE_FLOOR = 0.6
 
 export default function Flow() {
   const [state, setState] = useState<DialogState>(() => initialState())
+  const [history, setHistory] = useState<DialogState[]>([])
   const [listening, setListening] = useState(false)
   const [interim, setInterim] = useState('')
   const [showAbout, setShowAbout] = useState(false)
+  const [aboutLang, setAboutLang] = useState<StringLang | null>(null)
   const [voicesReady, setVoicesReady] = useState(false)
   const [micMessage, setMicMessage] = useState<string | null>(null)
 
@@ -105,8 +108,28 @@ export default function Flow() {
 
   function dispatch(event: DialogEvent) {
     const result = step(state, event)
+    setHistory((h) => [...h, state])
     setState(result.state)
     runEffects(result.effects, result.state)
+  }
+
+  // A plain snapshot-restore undo: every dispatch already pushed the state it
+  // was leaving, so going back is just popping one off and silencing
+  // whatever audio was in flight — no need to replay the reducer or re-derive
+  // anything, since questionText/conflictText are pure functions of state.
+  function goBack() {
+    setHistory((h) => {
+      if (h.length === 0) return h
+      cancel()
+      clearSilenceTimers()
+      storySession.current?.abort()
+      answerRecognizer.current?.abort()
+      setListening(false)
+      setInterim('')
+      setMicMessage(null)
+      setState(h[h.length - 1])
+      return h.slice(0, -1)
+    })
   }
 
   function runEffects(effects: Effect[], next: DialogState) {
@@ -162,6 +185,14 @@ export default function Flow() {
         } else if (code === 'language-not-supported' || code === 'audio-capture') {
           // The browser cannot listen in this language: say so, text input still works.
           setMicMessage(t(uiLang, code === 'language-not-supported' ? 'language_unsupported_message' : 'mic_denied_message'))
+        } else {
+          // 'no-speech', 'network', 'aborted', etc: nothing wrong with the
+          // mic or the answer, just a transient engine hiccup (very common
+          // mid-sentence, right after a short word like "haan"). Treat it
+          // the same as a failed recognition instead of silently going
+          // quiet and leaving the person stuck with no further prompt.
+          setInterim('')
+          dispatch({ type: 'recognitionFailed' })
         }
       },
       onEnd: () => setListening(false),
@@ -170,27 +201,45 @@ export default function Flow() {
     recognizer?.start()
   }
 
+  // A matched yes/no, number or conflict value is its own confidence signal —
+  // the engine reports low confidence for almost any short word ("haan"),
+  // which used to force a manual tap even when the word was parsed correctly.
+  // Only fall back to the confidence floor once nothing matched, to tell a
+  // garbled recognition (try again) from a real but off-topic answer.
   function handleSpokenAnswer(mode: ListenMode, transcript: string, confidence: number) {
-    if (!transcript.trim() || confidence < CONFIDENCE_FLOOR) {
+    if (!transcript.trim()) {
       dispatch({ type: 'recognitionFailed' })
       return
     }
     if (state.screen === 'conflict' && state.conflict) {
       const n = parseSpokenNumber(transcript)
       const match = state.conflict.values.find((v) => v === n || String(v).toLowerCase() === transcript.trim().toLowerCase())
-      if (match !== undefined) dispatch({ type: 'conflictResolved', value: match })
-      else dispatch({ type: 'offTopicAnswer' })
+      if (match !== undefined) {
+        dispatch({ type: 'conflictResolved', value: match })
+        return
+      }
+      dispatch({ type: confidence < CONFIDENCE_FLOOR ? 'recognitionFailed' : 'offTopicAnswer' })
       return
     }
     if (mode === 'yesno') {
       const value = parseYesNo(transcript)
-      if (value) dispatch({ type: 'yesNoAnswer', value })
-      else dispatch({ type: 'offTopicAnswer' })
+      if (value) {
+        dispatch({ type: 'yesNoAnswer', value })
+        return
+      }
+      dispatch({ type: confidence < CONFIDENCE_FLOOR ? 'recognitionFailed' : 'offTopicAnswer' })
     } else if (mode === 'number') {
       const value = parseSpokenNumber(transcript)
-      if (value !== null) dispatch({ type: 'numberAnswer', value })
-      else dispatch({ type: 'offTopicAnswer' })
+      if (value !== null) {
+        dispatch({ type: 'numberAnswer', value })
+        return
+      }
+      dispatch({ type: confidence < CONFIDENCE_FLOOR ? 'recognitionFailed' : 'offTopicAnswer' })
     } else if (mode === 'open') {
+      // No structured value to validate against, but the engine's confidence
+      // score is unreliable enough (often near 0 for a perfectly clean
+      // transcript) that gating on it rejected answers the screen was
+      // already showing correctly. Trust any non-empty transcript instead.
       dispatch({ type: 'textAnswer', text: transcript })
     }
   }
@@ -201,7 +250,11 @@ export default function Flow() {
       const result = storySession.current?.stop() ?? { transcript: '', confidence: 0 }
       setListening(false)
       setInterim('')
-      if (!result.transcript.trim() || result.confidence < CONFIDENCE_FLOOR) {
+      // Same reasoning as the question screens: an empty transcript means
+      // nothing was heard, which is the only signal worth trusting here —
+      // the engine's own confidence score has rejected perfectly readable
+      // stories before.
+      if (!result.transcript.trim()) {
         dispatch({ type: 'recognitionFailed' })
       } else {
         dispatch({ type: 'storyDone', transcript: result.transcript })
@@ -247,11 +300,16 @@ export default function Flow() {
 
   return (
     <div className={isNight ? 'flow theme-night' : 'flow'} lang={stringLang}>
-      <Header />
+      <Header lang={stringLang} onBack={!showAbout && history.length > 0 ? goBack : undefined} />
       {noVoice && <p className="no-voice-banner">{t(stringLang, 'no_voice_notice')}</p>}
 
       <div key={showAbout ? 'about' : state.screen} className="screen-enter" ref={screenRef}>
-        {showAbout && <AboutScreen lang={stringLang} onBack={() => setShowAbout(false)} />}
+        {showAbout && (
+          <>
+            <LanguageSwitch value={aboutLang ?? stringLang} onChange={setAboutLang} />
+            <AboutScreen lang={aboutLang ?? stringLang} onBack={() => setShowAbout(false)} />
+          </>
+        )}
 
         {!showAbout && state.screen === 'language' && (
           <LanguageScreen onPick={(pickedLang) => dispatch({ type: 'languagePicked', lang: pickedLang })} />
@@ -322,7 +380,18 @@ export default function Flow() {
         )}
       </div>
 
-      <Footer lang={stringLang} onAbout={state.screen === 'sheet' ? undefined : () => setShowAbout((v) => !v)} />
+      <Footer
+        lang={stringLang}
+        onAbout={
+          state.screen === 'sheet'
+            ? undefined
+            : () =>
+                setShowAbout((v) => {
+                  if (v) setAboutLang(null)
+                  return !v
+                })
+        }
+      />
     </div>
   )
 }

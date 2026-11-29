@@ -2,6 +2,7 @@
   position: relative;
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
@@ -19,6 +20,13 @@
   max-width: 420px;
 }
 
+.language-logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border-radius: 50%;
+}
+
 .language-screen h1 {
   color: var(--cream);
 }
@@ -32,18 +40,56 @@
 .language-buttons {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
+  gap: var(--sp-2);
   width: 100%;
 }
 
 .language-button {
-  font-size: var(--fs-h3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 72px;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--cream);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
 
-/* Short phones: drop the decorative dots and bubbles so the whole screen fits. */
+.language-button:hover,
+.language-button:focus-visible {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 var(--ink);
+}
+
+.language-button:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.language-button-word {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+}
+
+.language-button-sub {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--lang-accent);
+}
+
+/* Short phones: drop the floating bubbles and logo so the whole screen fits. */
 @media (max-height: 700px) {
   .language-screen .hello-bubbles,
-  .language-screen .dot-field {
+  .language-screen .language-logo {
     display: none;
   }
   .language-content {

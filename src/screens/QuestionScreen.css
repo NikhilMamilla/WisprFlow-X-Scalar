@@ -19,21 +19,21 @@
   font-size: var(--fs-question);
   line-height: 1.35;
   color: var(--ink);
-  margin: 0 0 var(--sp-3);
+  margin: 0 0 var(--sp-4);
   max-width: 100%;
 }
 
 .listening-indicator {
   font-size: var(--fs-small);
   color: var(--green);
-  margin: 0 0 var(--sp-2);
+  margin: 0 0 var(--sp-3);
 }
 
 /* Equal width and equal visual weight: neither answer looks like the default. */
 .yesno-buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
   width: 100%;
   max-width: 420px;
 }
@@ -49,26 +49,31 @@
   color: var(--ink);
 }
 
+/* A full-width typing area on its own row, with a proportionate Submit
+   underneath it — not a cramped input squeezed beside an oversized button. */
 .number-input-row,
 .open-input-row {
   display: flex;
-  gap: var(--sp-1);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
   width: 100%;
   max-width: 420px;
 }
 
 .number-input,
 .open-input {
-  flex: 1;
+  width: 100%;
   min-width: 0;
-  height: var(--sp-7);
+  height: var(--sp-8);
   font-family: var(--font-body);
-  font-size: var(--fs-body);
-  padding: 0 var(--sp-2);
+  font-size: var(--fs-h3);
+  padding: 0 var(--sp-3);
   border-radius: var(--radius-pill);
   border: 2px solid var(--ink);
   background: #fff;
   color: var(--ink);
+  box-shadow: inset 0 2px 4px rgba(26, 26, 26, 0.08);
 }
 
 .number-input {
@@ -77,19 +82,18 @@
 
 .number-input-row .btn,
 .open-input-row .btn {
-  width: auto;
-  flex: 0 0 auto;
-  padding: 0 var(--sp-3);
+  width: 100%;
+  max-width: 220px;
 }
 
 .occupation-quick {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sp-1);
+  gap: var(--sp-2);
   justify-content: center;
   width: 100%;
   max-width: 420px;
-  margin-top: var(--sp-2);
+  margin-top: var(--sp-3);
 }
 
 .occupation-quick .btn {

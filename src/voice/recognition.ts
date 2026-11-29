@@ -68,10 +68,16 @@ export function createRecognizer(
 
   recognizer.onresult = (event: any) => {
     const results = event.results
+    if (!results || results.length === 0) return
+    
     const last = results[results.length - 1]
+    if (!last || last.length === 0) return
+    
     const alt = last[0]
+    if (!alt) return
+    
     handlers.onResult({
-      transcript: String(alt.transcript),
+      transcript: String(alt.transcript ?? ''),
       isFinal: Boolean(last.isFinal),
       confidence: Number(alt.confidence) || 0,
     })

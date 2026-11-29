@@ -209,7 +209,7 @@ A location question is offered only when a result is actually blocked on it: the
 
 ## Research register (`src/core/research.ts`, `src/core/research-coverage.ts`, `scripts/research.ts`)
 
-A research record is not a scheme record. A scheme exists to be matched against a profile; a research record exists to hold provenance, open questions and how far verification got. `data/research/records.json` is one validated document holding three things: the records, the source register, and coverage claims made by researchers. It is a research artefact and is not bundled into the app, so the six schemes and every eligibility outcome are untouched by it.
+A research record is not a scheme record. A scheme exists to be matched against a profile; a research record exists to hold provenance, open questions and how far verification got. `data/research/records.json` is one validated document holding three things: the records, the source register, and coverage claims made by researchers. It is a research artefact and is not bundled into the app, so the seven catalogue schemes and every eligibility outcome are untouched by it.
 
 ### Lifecycle
 

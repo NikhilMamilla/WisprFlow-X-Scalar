@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Button from '../components/Button'
 import { t, type StringLang } from '../i18n/strings'
 import './QuestionScreen.css'
 
@@ -65,12 +66,12 @@ export default function QuestionScreen({
 
       {mode === 'yesno' && (
         <div className="yesno-buttons">
-          <button type="button" className="btn btn-primary yes-button" onClick={() => onYesNo('yes')}>
+          <Button variant="primary" className="yes-button" onClick={() => onYesNo('yes')}>
             {t(lang, 'label_yes')}
-          </button>
-          <button type="button" className="btn btn-secondary no-button" onClick={() => onYesNo('no')}>
+          </Button>
+          <Button variant="secondary" className="no-button" onClick={() => onYesNo('no')}>
             {t(lang, 'label_no')}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -84,9 +85,9 @@ export default function QuestionScreen({
             onChange={(e) => setNumberInput(e.target.value)}
             placeholder="0"
           />
-          <button type="button" className="btn btn-primary" onClick={submitNumber}>
+          <Button variant="primary" onClick={submitNumber}>
             {t(lang, 'submit_label')}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -100,16 +101,16 @@ export default function QuestionScreen({
               onChange={(e) => setTextInput(e.target.value)}
               placeholder={t(lang, 'type_instead_placeholder')}
             />
-            <button type="button" className="btn btn-primary" onClick={submitText}>
+            <Button variant="primary" onClick={submitText}>
               {t(lang, 'submit_label')}
-            </button>
+            </Button>
           </div>
           {quick && (
             <div className="occupation-quick">
               {OCCUPATION_QUICK.map((o) => (
-                <button key={o.labelKey} type="button" className="btn btn-secondary" onClick={() => onText(o.text)}>
+                <Button key={o.labelKey} variant="secondary" onClick={() => onText(o.text)}>
                   {t(lang, o.labelKey)}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -117,9 +118,9 @@ export default function QuestionScreen({
       )}
 
       {showSkip && (
-        <button type="button" className="btn btn-secondary skip-button" onClick={onSkip}>
+        <Button variant="secondary" className="skip-button" onClick={onSkip}>
           {t(lang, 'skip_label')}
-        </button>
+        </Button>
       )}
     </div>
   )
