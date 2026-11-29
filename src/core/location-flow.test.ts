@@ -31,7 +31,7 @@ function send(state: DialogState, event: DialogEvent, schemes: Scheme[] = SCHEME
 
 // Age 30 in the story, confirmed at read-back, then whatever question comes next.
 function afterReadback(schemes: Scheme[]): DialogState {
-  let state = send(initialState(), { type: 'languagePicked', lang: 'en-IN' }, schemes)
+  let state = send(send(initialState(), { type: 'languagePicked', lang: 'hinglish' }, schemes), { type: 'modePicked', mode: 'talk' }, schemes)
   state = send(state, { type: 'storyDone', transcript: 'main 30 saal ka hoon' }, schemes)
   expect(state.screen).toBe('readback')
   return send(state, { type: 'yesNoAnswer', value: 'yes' }, schemes)
@@ -137,7 +137,7 @@ describe('answering the location question', () => {
   })
 
   it('keeps the four-question cap even when geography is in play', () => {
-    let state = send(initialState(), { type: 'languagePicked', lang: 'en-IN' }, [telangana])
+    let state = send(send(initialState(), { type: 'languagePicked', lang: 'hinglish' }, [telangana]), { type: 'modePicked', mode: 'talk' }, [telangana])
     state = send(state, { type: 'storyDone', transcript: 'pata nahi' }, [telangana])
     for (let i = 0; i < 20 && state.screen === 'followup'; i++) {
       const f = state.currentFollowup!

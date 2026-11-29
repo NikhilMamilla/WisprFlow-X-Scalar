@@ -5,18 +5,73 @@ Haq Bolo is a Vite + React app whose decision logic is pure TypeScript in `src/c
 ## Data flow
 
 ```
-voice / typed story
-      |
-      v
-src/core/extractor.ts     -> Profile (null = not said; never guessed)
-      |
-src/core/dialog.ts        -> read-back, follow-ups, conflicts, results
-      |
-src/core/matcher.ts       -> MatchResult[] per scheme
-      |   uses src/core/rules.ts (compiled checks) and scheme geography
-      v
-src/screens/*             -> cards, printed sheet (language-picked text)
+language -> mode (talk | type) -> story (voice or typed)
+      |                                    |
+      |                                    v
+      |                          src/core/extractor.ts  -> Profile (null = not said)
+      |                                    |
+      |                          src/core/dialog.ts     -> read-back, follow-ups, conflicts
+      |                                    |
+      |                          src/core/matcher.ts    -> MatchResult[] per scheme
+      |                             uses src/core/rules.ts (compiled checks) + geography
+      |                                    |
+      v                                    v
+  src/voice/*  (talk only)          src/screens/*  -> cards, printed sheet (language-picked)
 ```
+
+## Interaction modes
+
+`LanguageCode = 'hi' | 'te' | 'hinglish' | 'en'`. A picked language is simultaneously
+the UI language (the key into `src/i18n/`), the recognition locale and the
+speech-output locale (`src/voice/languages.ts` maps `hinglish -> hi-IN`,
+`en -> en-IN`, everything else to its own tag).
+
+After the language, `screen: 'mode'` asks how the person wants to continue and
+stores `DialogState.mode`. The reducer — not the UI — decides whether voice is
+used at all:
+
+- `languagePicked` emits only `{ type: 'show', screen: 'mode' }`. Nothing is
+  spoken, no microphone permission is requested, no recognizer is constructed.
+- `modePicked: 'type'` emits only a show effect; every later step (read-back,
+  follow-up, conflict, results) goes through `voiceOrText()`, which returns a
+  show effect **only** for type mode.
+- `modePicked: 'talk'` speaks the welcome and asks to listen; every question is
+  spoken first and the microphone opens on the utterance's `onend`.
+- `recognitionFailed` / `offTopicAnswer` are no-ops in type mode.
+
+`src/core/mode.test.ts` walks a complete typed journey and asserts that zero
+speak/listen effects are emitted; `e2e/haq-bolo.spec.ts` asserts that the browser
+never constructs a recognizer and never calls `speechSynthesis` in type mode.
+
+## Speech lifecycle (talk mode)
+
+```
+question changes
+   -> reducer emits { speak, listen }
+      -> synthesis.speak(text, lang, onEnd)
+         -> onEnd -> listen
+            -> answer listener opens the mic
+               -> partial results  -> on screen, not accepted yet
+               -> final result     -> stop the mic, accept
+               -> onend with only interim text -> accept the visible text
+               -> error after usable text     -> accept the visible text
+               -> error with no usable text   -> one plain notice, reducer re-asks
+               -> second empty attempt        -> mic stops reopening; buttons/text take over
+```
+
+A question screen owns exactly one answer listener at a time
+(`src/voice/answer.ts`): starting a new one aborts the previous, and a listener
+settles at most once, so a duplicate final result, a late `onend` or a stray
+error cannot submit the same answer twice. The story screen uses the multi-turn
+`src/voice/session.ts` instead (it accumulates several final results, because a
+story is longer than one recognition run), and `stop()` now returns the interim
+text as well — the visible transcript is the answer in both cases.
+
+No confidence score is used to accept or reject text. A short word like "haan"
+can be recognised perfectly and still carry a near-zero confidence, so confidence
+was rejecting answers the screen had already shown correctly. Structured questions
+(yes/no, number) accept a parsed answer and otherwise ask again; open questions
+accept any non-empty transcript.
 
 `data/schemes.json` is the only place scheme rules live. It is loaded by `src/core/schemes.ts`, which validates it and derives runtime fields; the app never reads the JSON directly.
 
@@ -87,9 +142,9 @@ Missing data is `unknown`, never a pass or a fail. One known failure settles a s
 | Status | Meaning |
 | --- | --- |
 | `qualifies` | every known condition passes and nothing is missing |
-| `needs_prerequisite` | only `requires:` conditions failed; `unlocked_by` names the scheme that provides the field |
+| `needs_prerequisite` | only `requires:` conditions failed **and** another scheme provides that field; `unlocked_by` names it |
 | `needs_info` | at least one condition is unknown and none failed |
-| `does_not_qualify` | a non-prerequisite condition failed |
+| `does_not_qualify` | any other condition failed, including a `requires:` field no scheme can provide (e.g. 90 days of construction work) |
 | `not_needed` | `only_if` says the scheme is already satisfied or irrelevant (PM Jan Dhan when the user has a bank account) |
 | `not_applicable` | outside the scheme's state, or the scheme is discontinued |
 
@@ -186,17 +241,101 @@ A batch file is just an array:
 
 `validateCatalogue` is used at module load for the bundled catalogue, in tests, and by `npm run validate:catalogue` for a future import file.
 
-## Search and filtering (`src/core/search.ts`, `src/core/registry.ts`)
+## Search ranking (`src/core/search.ts`, `src/core/registry.ts`)
 
-`buildSearchIndex` runs once per registry and stores, per scheme, the normalised name, normalised aliases, normalised category/tags/beneficiary groups/states and a haystack of every text field (English, Hindi, Telugu, Roman benefits included). `searchSchemes` scores a query: exact name 100, name prefix 80, exact alias 70, alias prefix 60, name substring 50, alias substring 40, category/tag/state 30, anywhere in the haystack 20. Ties keep catalogue order. A state code or alias is resolved first, so `TS` finds a Telangana scheme. There is no search UI: the journey stays conversational.
+`buildSearchIndex` runs once per registry and keeps, per scheme, the normalised name,
+normalised aliases, normalised category/tags/beneficiary groups/states, a haystack of
+every text field (English, Hindi, Telugu, Roman benefits, the research note) and that
+haystack tokenised into a word set.
 
-`filterSchemes` narrows with prebuilt indexes where possible: category, state (normalised), district (district-restricted schemes that list it, plus schemes without a district restriction), scope, tag, beneficiary group, occupation, verification status, provider, "depends on this scheme", and available-only. `dependentsOf` uses the same index for reverse dependency lookup.
+A query is normalised (NFKC, lowercase, punctuation collapsed), split into words,
+and filtered: words under three characters are dropped from a longer query (they are
+noise), filler words (`for`, `the`, `scheme`, `yojana`, `hai`, `ka`…) are dropped, and
+what is left is what gets matched. A small synonym table maps everyday words onto
+catalogue concepts — `thela` → `street vendors`, `bima` → `insurance`, `khata` →
+`bank account` — so a person does not need the official name. The table only widens
+matching; it can never invent a scheme.
+
+Each word scores against a scheme: exact name 100, exact alias 90, name prefix 80,
+name word 60, alias prefix 55, alias word 45, exact category/tag/state 40, category
+word 30, anywhere in the haystack 20. Words are matched as whole words, not
+substrings, so `no` does not match `no fee`. Scores are summed and a whole-phrase hit
+in the name or an alias adds a bonus.
+
+If at least one scheme matches **every** word of the query, only those are returned
+(`test scheme 1999` is one scheme, not two thousand). If nothing matches everything,
+partial matches are returned instead, which is what makes `pension for elderly` find
+the pension scheme even though our catalogue never says "elderly". A query that is
+only filler words returns nothing rather than everything.
+
+`filterSchemes` remains the low-level filter used by catalogue tooling: category,
+state, district (district-restricted schemes that list it, plus schemes without a
+district restriction), scope, tag, beneficiary group, occupation, verification
+status, provider, "depends on this scheme", and available-only. `dependentsOf` uses
+the same index for reverse dependency lookup.
+
+## Scheme Explorer (`src/explore/`, `src/screens/ExploreScreen.tsx`)
+
+One catalogue, two doors. The explorer reads `SCHEMES` directly — it has no copy of
+the data — and adds nothing to a scheme that is not in `data/schemes.json`.
+
+```
+                   data/schemes.json
+                          |
+              src/core/schemes.ts (validated once)
+                    |              |
+        src/core/search.ts     src/explore/explore.ts
+         (ranking)              (facets, filters, sort, buckets)
+                    \              /
+                  src/screens/ExploreScreen.tsx
+                          |
+      /explore (own route)  |  in-flow screen after Results
+                 \          /
+            src/explore/session.ts (last evaluation, memory only)
+```
+
+**Facets are computed, never hardcoded.** `buildFacets` walks the catalogue each time:
+total, central vs state count, one option per category that actually appears, one per
+beneficiary group, one per state named in `geography.states`, the number of fully
+verified schemes, and — only when a profile has been evaluated — the eligibility
+buckets. A filter can therefore never be dead, and an overview number can never
+disagree with the data.
+
+**Filters** are category (multi), beneficiary group (multi), scope (radio: everywhere /
+central / each state) and eligibility (multi, only with a profile). They compose with
+the query: search ranks first, filters remove from that ranked list, sorting reorders
+what is left.
+
+**Eligibility** is the engine's own verdict, mapped to four filterable buckets and one
+non-filterable label:
+
+| Engine status | Bucket | Card label |
+| --- | --- | --- |
+| `qualifies` | `eligible` | "You may qualify" (or "Likely — confirm" when rules are not fully verified) |
+| `needs_prerequisite` | `step` | "One step away" |
+| `needs_info` | `more` | "Need more information" |
+| `does_not_qualify`, `not_applicable` | `no` | "Does not match" |
+| `not_needed` | — | "You already have it" |
+| not evaluated | — | no pill |
+
+A scheme that was never evaluated is never offered by an eligibility filter, and
+`not_needed` is never counted as a match. The detail view reuses the same reason
+texts as the result screen (`rule_*`, `needs_info_reason`,
+`needs_prerequisite_reason`), so the catalogue cannot explain a decision differently
+from the result.
+
+**Where it lives.** `Flow.tsx` renders the explorer as an in-flow screen over the
+results (header back returns to the result, answers intact). `/explore` renders the
+same component on its own route with a language switcher, for the landing page and
+for shared links. `src/explore/session.ts` keeps the last evaluation in a module
+variable — this tab only, never storage — so a full-page `/explore` after a run still
+shows each scheme's verdict.
 
 ## Profile and follow-ups (`src/core/types.ts`, `src/core/followups.ts`, `src/core/dialog.ts`)
 
 Profile fields are all optional (`null` = not said): age, occupation, monthly income (+ estimated flag), urban/rural, dependants, state, district, and four yes/no facts. `district` was added in M6; older profiles remain valid because every field defaults to `null`.
 
-A location question is offered only when a result is actually blocked on it: the matcher reports `missing: ['state']` or `['district']` only for a scheme whose geography cannot be evaluated. Because all six bundled schemes are national, the current flow never asks for a location. When it does ask:
+A location question is offered only when a result is actually blocked on it: the matcher reports `missing: ['state']` or `['district']` only for a scheme whose geography cannot be evaluated. With the current catalogue, six schemes are national and one (Telangana BOCW) is state-scoped, so the state question appears only when that record is still reachable for the profile. When it does ask:
 
 - state is asked when at least one scheme needs it, and is last in the priority order so it does not take a slot from an age/income question;
 - district is only asked after the state is known, and only for a district-restricted scheme whose state already matches;

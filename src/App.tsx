@@ -3,6 +3,7 @@ import DiagnosticPage from './DiagnosticPage'
 import Flow from './Flow'
 import Landing from './landing/Landing'
 import AboutPage from './screens/AboutPage'
+import ExplorePage from './screens/ExplorePage'
 
 function usePath(): string {
   const [path, setPath] = useState(window.location.pathname)
@@ -20,6 +21,7 @@ function App() {
   const path = usePath()
   if (path === '/diagnostic') return <DiagnosticPage />
   if (path.startsWith('/about')) return <AboutPage />
+  if (path.startsWith('/explore')) return <ExplorePage />
   if (path.startsWith('/start')) return <Flow />
   return <Landing />
 }

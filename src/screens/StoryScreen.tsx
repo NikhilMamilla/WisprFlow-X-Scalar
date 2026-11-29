@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Profile } from '../core'
+import type { InteractionMode, Profile } from '../core'
 import { t, type StringLang } from '../i18n/strings'
 import { sampleStoryFor } from '../voice/languages'
 import Button from '../components/Button'
@@ -11,6 +11,7 @@ import './StoryScreen.css'
 export default function StoryScreen({
   profile,
   lang,
+  interactionMode,
   listening,
   interim,
   primaryFallback,
@@ -20,15 +21,17 @@ export default function StoryScreen({
 }: {
   profile: Profile
   lang: StringLang
+  interactionMode: InteractionMode
   listening: boolean
   interim: string
   primaryFallback?: boolean // after two low-confidence failures: make typed/sample stand out
-  message?: string | null // mic denied, recognition unsupported, etc.
+  message?: string | null // mic denied, recognition unsupported, nothing heard
   onMicTap: () => void
   onSubmitText: (text: string) => void
 }) {
   const [sampleIndex, setSampleIndex] = useState(0)
   const [typed, setTyped] = useState('')
+  const talking = interactionMode === 'talk'
 
   // One Submit button does three jobs, in order: while the mic is still
   // listening, stop it and send whatever was heard (same as tapping the mic
@@ -37,11 +40,11 @@ export default function StoryScreen({
   // but was never handed off anywhere, so send that next. Only then fall
   // back to the typed box.
   function submit() {
-    if (listening) {
+    if (talking && listening) {
       onMicTap()
       return
     }
-    if (interim.trim()) {
+    if (talking && interim.trim()) {
       onSubmitText(interim.trim())
       return
     }
@@ -51,7 +54,7 @@ export default function StoryScreen({
   }
 
   return (
-    <div className="story-screen">
+    <div className={talking ? 'story-screen' : 'story-screen story-screen--type'}>
       <DotField />
       <div className="story-content">
         <span className="eyebrow">{t(lang, 'eyebrow_story')}</span>
@@ -59,43 +62,61 @@ export default function StoryScreen({
           {t(lang, 'story_prompt')}
         </h1>
 
-        {message && <p className="mic-message">{message}</p>}
+        {message && (
+          <p className="mic-message" role="status">
+            {message}
+          </p>
+        )}
 
-        <div className="mic-wrap">
-          {listening && (
-            <div className="mic-rings" aria-hidden="true">
-              <span className="ring" />
-              <span className="ring" />
-              <span className="ring" />
+        {talking && (
+          <>
+            <div className="mic-wrap">
+              {listening && (
+                <div className="mic-rings" aria-hidden="true">
+                  <span className="ring" />
+                  <span className="ring" />
+                  <span className="ring" />
+                </div>
+              )}
+              <button
+                type="button"
+                className={listening ? 'story-mic listening' : 'story-mic'}
+                aria-pressed={listening}
+                aria-label={t(lang, listening ? 'mic_stop' : 'mic_start')}
+                onClick={onMicTap}
+              >
+                {listening ? t(lang, 'mic_stop') : t(lang, 'mic_start')}
+              </button>
             </div>
-          )}
-          <button
-            type="button"
-            className={listening ? 'story-mic listening' : 'story-mic'}
-            aria-pressed={listening}
-            aria-label={t(lang, listening ? 'mic_stop' : 'mic_start')}
-            onClick={onMicTap}
-          >
-            {listening ? t(lang, 'mic_stop') : t(lang, 'mic_start')}
-          </button>
-        </div>
 
-        <Waveform active={listening} bars={7} />
+            <Waveform active={listening} bars={7} />
 
-        <p className="transcript" aria-live="polite">
-          {interim || (listening ? t(lang, 'mic_listening') : ' ')}
-        </p>
+            <p className="transcript" aria-live="polite">
+              {interim || (listening ? t(lang, 'mic_listening') : ' ')}
+            </p>
+          </>
+        )}
 
         <ProfileChips profile={profile} lang={lang} />
 
         <div className={primaryFallback ? 'fallback primary-fallback' : 'fallback'}>
+          {!talking && (
+            <p className="type-hint" id="story-type-hint">
+              {t(lang, 'type_story_hint')}
+            </p>
+          )}
+          <label className="visually-hidden" htmlFor="story-text">
+            {t(lang, 'answer_placeholder')}
+          </label>
           <textarea
+            id="story-text"
             className="type-box"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
-            placeholder={t(lang, 'type_instead_placeholder')}
-            rows={3}
-            disabled={listening}
+            placeholder={t(lang, 'answer_placeholder')}
+            rows={talking ? 3 : 5}
+            disabled={talking && listening}
+            aria-describedby={!talking ? 'story-type-hint' : undefined}
           />
           <div className="fallback-buttons">
             <Button variant="primary" onClick={submit}>
@@ -111,6 +132,7 @@ export default function StoryScreen({
               {t(lang, 'play_sample_label')}
             </Button>
           </div>
+          {!talking && <p className="voice-hint">{t(lang, 'voice_optional_hint')}</p>}
         </div>
       </div>
     </div>

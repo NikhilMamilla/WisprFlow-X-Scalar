@@ -76,7 +76,10 @@ export function createSession(
     stop() {
       wanted = false
       current?.stop()
-      return { transcript, confidence }
+      // The visible transcript is the answer. Android Chrome often ends a run with
+      // only an interim result, so discarding `interim` here lost whole stories.
+      const heard = [transcript, interim].join(' ').replace(/\s+/g, ' ').trim()
+      return { transcript: heard, confidence }
     },
     abort() {
       wanted = false

@@ -22,9 +22,10 @@
   --fs-h2: 1.5rem;
   --fs-h3: 1.25rem;
   --fs-question: 1.5rem;
-  --fs-body: 1.125rem;
-  --fs-small: 1rem;
-  --fs-meta: 0.875rem;
+  /* Body text is 20px: this app is read by people who may not read easily. */
+  --fs-body: 1.25rem;
+  --fs-small: 1.125rem;
+  --fs-meta: 1rem;
 
   /* spacing on an 8px grid */
   --sp-1: 8px;

@@ -44,6 +44,13 @@ function goToStart(event: MouseEvent) {
   navigate('/start')
 }
 
+// Same treatment for the Scheme Explorer: a real link that stays a full page
+// load on a new tab, but swaps the screen in place when clicked normally.
+function goToExplore(event: MouseEvent) {
+  event.preventDefault()
+  navigate('/explore')
+}
+
 // Drives the floating navbar: hides it after 3s of no scroll/pointer activity
 // or when scrolling down past the hero (scrolling up or reaching the very top
 // always brings it back), and tracks which section is in view so the GooeyNav
@@ -166,13 +173,14 @@ function chunk<T>(items: T[], size: number): T[][] {
 const LANGUAGE_TABLE: { label: string; lang: string; recognition: string; speech: string; text: string }[] = [
   { label: 'हिन्दी', lang: 'hi', recognition: 'hi-IN', speech: 'hi-IN', text: 'Devanagari Hindi' },
   { label: 'తెలుగు', lang: 'te', recognition: 'te-IN', speech: 'te-IN when a Telugu voice exists, else text only', text: 'Telugu script' },
-  { label: 'Hinglish', lang: 'en', recognition: 'hi-IN (Hinglish speech is mostly Hindi words)', speech: 'en-IN', text: 'Roman Hindi' },
+  { label: 'Hinglish', lang: 'hi-Latn', recognition: 'hi-IN (Hinglish speech is mostly Hindi words)', speech: 'hi-IN when available', text: 'Roman Hindi' },
+  { label: 'English', lang: 'en', recognition: 'en-IN', speech: 'en-IN when an English voice exists', text: 'English' },
 ]
 
 const STEPS = [
   {
-    title: 'Say it your way',
-    body: 'Tap the mic and talk about your life the way you would to a person — your age, your work, where you live, who depends on you. Skip anything you are unsure of; nothing is guessed on your behalf. No microphone? Type it, or play a sample story to see the app work.',
+    title: 'Say it your way, or type it',
+    body: 'Choose Talk and speak about your life the way you would to a person — or choose Type and write the same thing. Your age, your work, where you live, who depends on you. Skip anything you are unsure of; nothing is guessed on your behalf. No microphone? Type it, or play a sample story to see the app work.',
   },
   {
     title: 'Plain code checks the written rules',
@@ -213,7 +221,7 @@ const TRUST_POINTS = [
 const TECH_POINTS = [
   {
     title: 'Deterministic rule engine compiled once per scheme',
-    body: 'The eligibility matcher is pure TypeScript in src/core that compiles rule checks from the JSON catalogue once at registry build time, caches them in a WeakMap, and reuses those compiled checks for every profile match. No rules are re-parsed per user, and compiled checks are frozen objects so callers cannot corrupt them. The same decision code runs in the browser, in 727 automated tests, and in the CLI validation tooling - React never sees it.',
+    body: 'The eligibility matcher is pure TypeScript in src/core that compiles rule checks from the JSON catalogue once at registry build time, caches them in a WeakMap, and reuses those compiled checks for every profile match. No rules are re-parsed per user, and compiled checks are frozen objects so callers cannot corrupt them. The same decision code runs in the browser, in the automated test suite, and in the CLI validation tooling - React never sees it.',
   },
   {
     title: 'Zero-setup deployment with no secrets required',
@@ -221,7 +229,7 @@ const TECH_POINTS = [
   },
   {
     title: 'Catalogue validation catches errors before they ship',
-    body: 'Every scheme in data/schemes.json is validated on import against a strict schema that checks geography scope matches state/district lists, required documents exist, verification status needs a check date, duplicate IDs or aliases are rejected, and rule keys are recognized operators. One invalid scheme fails the whole batch atomically and leaves the live catalogue untouched. 727 automated tests cover the rule compiler, geography matching, localization fallbacks and catalogue constraints.',
+    body: 'Every scheme in data/schemes.json is validated on import against a strict schema that checks geography scope matches state/district lists, required documents exist, verification status needs a check date, duplicate IDs or aliases are rejected, and rule keys are recognized operators. One invalid scheme fails the whole batch atomically and leaves the live catalogue untouched. The test suite covers the rule compiler, geography matching, localization fallbacks and catalogue constraints.',
   },
   {
     title: 'Hand-verified data with explicit trust metadata',
@@ -244,7 +252,7 @@ const INNOVATION_POINTS = [
   },
   {
     title: 'Built for the literacy gap portals assume away',
-    body: 'Government portals assume a user who can read forms confidently in English. Haq Bolo starts from voice, in Hindi, Telugu or Hinglish, with typed input and a sample story as fallbacks so a missing microphone never blocks the flow.',
+    body: 'Government portals assume a user who can read forms confidently in English. Haq Bolo starts by asking whether you want to talk or type, in Hindi, Telugu, Hinglish or English, with a sample story as a fallback so a missing microphone never blocks the flow.',
   },
   {
     title: 'A real, undersolved problem',
@@ -254,8 +262,8 @@ const INNOVATION_POINTS = [
 
 const PROOF_POINTS = [
   {
-    title: '727 automated tests, not a demo-only build',
-    body: 'The eligibility engine, geography matching, catalogue validation and localization all have a dedicated test suite that runs on every change — this is checked software, not a one-shot script.',
+    title: 'A real test suite, not a demo-only build',
+    body: 'The eligibility engine, geography matching, catalogue validation, localization and the voice answer loop all have a dedicated test suite that runs on every change — this is checked software, not a one-shot script.',
   },
   {
     title: 'Verified on a real phone, not assumed',
@@ -274,7 +282,7 @@ const ROADMAP_POINTS = [
 ]
 
 const ACCESSIBILITY_POINTS = [
-  'Text is at least 18px on every screen, with 4.5:1 contrast checked by hand against the design tokens.',
+  'Body text is 20px on every screen, with 4.5:1 contrast checked by hand against the design tokens.',
   'Every touch target is at least 48px tall with 8px of breathing room, and focus is always visible.',
   'No microphone? A typed box and a "Play sample" story complete the entire flow without one.',
   'Recognition fails twice in a row → the app falls back to large Haan/Nahi buttons automatically.',
@@ -282,6 +290,7 @@ const ACCESSIBILITY_POINTS = [
 
 const LIMITATIONS = [
   'Seven hand-built schemes only — not a comprehensive directory of every scheme that exists.',
+  'Voice recognition is the browser’s own; Chrome and Edge support it, Firefox does not. Type mode works everywhere.',
   'Two of the seven (e-Shram, PM SVANidhi) are explicitly only partially verified against an official source.',
   'Only one state scheme is in the catalogue (Telangana); the state/district question only appears when a scheme actually needs it.',
   'Telugu screen text is written but still needs native review before it should be called finished.',
@@ -390,9 +399,9 @@ export default function Landing() {
                 Speak your rights, find your <span className="accent">schemes</span>.
               </h1>
               <p className="lp-lede">
-                Haq Bolo listens to a street vendor, construction worker or delivery rider in Hindi, Telugu or
-                Hinglish, checks real government rules with plain code — never a guess — and says exactly which
-                schemes to chase first.
+                Haq Bolo listens to a street vendor, construction worker or delivery rider in Hindi, Telugu,
+                Hinglish or English — or lets them type instead — checks real government rules with plain code,
+                never a guess, and says exactly which schemes to chase first.
               </p>
               <Button variant="primary" href="/start" onClick={goToStart} className="lp-cta">
                 Find schemes for me
@@ -439,7 +448,7 @@ export default function Landing() {
             <h2>Built for how people actually speak</h2>
             <p className="lp-section-lede">
               People mix languages mid-sentence, correct themselves, and pronounce things differently. Haq Bolo meets
-              that directly in three supported languages, each handled differently end to end:
+              that directly in four supported languages, each handled differently end to end:
             </p>
             <ul className="lp-lang-grid">
               {LANGUAGE_TABLE.map((row) => (
@@ -476,8 +485,12 @@ export default function Landing() {
             <div className="lp-schemes-head">
               <h2>Seven schemes, fully explained</h2>
               <p className="lp-section-lede">
-                Hand-verified against official sources and checked for accuracy. Each scheme is fully traced to its government authority with verification status clearly marked.
+                Nothing here decides your eligibility until you answer a few questions. Each scheme is traced to its
+                government authority, with its verification status marked plainly.
               </p>
+              <a className="lp-explore-link" href="/explore" onClick={goToExplore}>
+                Search and compare all seven in the app
+              </a>
             </div>
             <div className="lp-scheme-viewport" onPointerDown={schemeCarousel.pause} onWheel={schemeCarousel.pause}>
               <div

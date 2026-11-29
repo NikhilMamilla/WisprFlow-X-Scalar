@@ -7,58 +7,86 @@ import {
   type DialogEvent,
   type DialogState,
   type Effect,
+  type LanguageCode,
   type ListenMode,
 } from './core'
 import { parseSpokenNumber, parseYesNo } from './core/answers'
 import { stringLangFor, t, type StringLang } from './i18n/strings'
-import { createRecognizer, isRecognitionSupported, type RecognitionErrorCode } from './voice/recognition'
+import { forgetEvaluation, rememberEvaluation } from './explore/session'
+import { isRecognitionSupported } from './voice/recognition'
+import { createAnswerListener, type AnswerListener } from './voice/answer'
 import { createSession, type ListeningSession } from './voice/session'
-import { recognitionLocaleFor } from './voice/languages'
+import { recognitionLocaleFor, speechLocaleFor } from './voice/languages'
 import { cancel, chooseSpeech, getAllVoices, isSynthesisSupported, onVoicesChanged, speak } from './voice/synthesis'
 import Footer from './components/Footer'
 import Header from './components/Header'
 import LanguageSwitch from './components/LanguageSwitch'
 import WhatIUnderstood from './components/WhatIUnderstood'
 import AboutScreen from './screens/AboutScreen'
+import ExploreScreen from './screens/ExploreScreen'
 import ConflictScreen from './screens/ConflictScreen'
 import LanguageScreen from './screens/LanguageScreen'
+import ModeScreen from './screens/ModeScreen'
 import QuestionScreen from './screens/QuestionScreen'
 import ResultsScreen from './screens/ResultsScreen'
 import SheetScreen from './screens/SheetScreen'
 import StoryScreen from './screens/StoryScreen'
 import './Flow.css'
 
-const NIGHT_SCREENS = new Set(['language', 'story'])
+const NIGHT_SCREENS = new Set(['language', 'mode', 'story'])
 const SILENCE_NUDGE_MS = 6000
 const SILENCE_STOP_MS = 12000
-const CONFIDENCE_FLOOR = 0.6
 
 export default function Flow() {
   const [state, setState] = useState<DialogState>(() => initialState())
   const [history, setHistory] = useState<DialogState[]>([])
   const [listening, setListening] = useState(false)
   const [interim, setInterim] = useState('')
+  const [heard, setHeard] = useState('')
   const [showAbout, setShowAbout] = useState(false)
+  const [showExplore, setShowExplore] = useState(false)
   const [aboutLang, setAboutLang] = useState<StringLang | null>(null)
   const [voicesReady, setVoicesReady] = useState(false)
   const [micMessage, setMicMessage] = useState<string | null>(null)
 
   const screenRef = useRef<HTMLDivElement>(null)
   const storySession = useRef<ListeningSession | null>(null)
-  const answerRecognizer = useRef<ReturnType<typeof createRecognizer>>(null)
+  const answerListener = useRef<AnswerListener | null>(null)
   const silenceTimer = useRef<number | undefined>(undefined)
   const hardStopTimer = useRef<number | undefined>(undefined)
+  // The reducer is driven from the latest state even when two events arrive in the
+  // same tick (a fast double tap, or a recognizer settling while the person types).
+  const stateRef = useRef(state)
+
+  const lang = state.lang ?? 'en'
+  const stringLang = stringLangFor(lang)
+  // One flag decides everything voice-related. In type mode there is no speaking,
+  // no recognition, no microphone permission and no listening UI at all.
+  const voiceOn = state.mode === 'talk'
+  // Event handlers run before React re-renders, so they must read the mode from the
+  // same synchronous snapshot the reducer used (stateRef), not from `voiceOn`.
+  const isTalk = () => stateRef.current.mode === 'talk'
+  const noVoice =
+    voiceOn && voicesReady && isSynthesisSupported() && chooseSpeech(lang, getAllVoices()).kind === 'text_only'
 
   // Screen changes move focus to the new screen's heading for screen readers.
   useEffect(() => {
     const heading = screenRef.current?.querySelector<HTMLElement>('[data-screen-title]')
     heading?.focus()
-  }, [state.screen, showAbout])
+  }, [state.screen, showAbout, showExplore])
 
-  const lang = state.lang ?? 'en-IN'
-  const stringLang = stringLangFor(lang)
-  const noVoice =
-    voicesReady && state.lang !== null && isSynthesisSupported() && chooseSpeech(lang, getAllVoices()).kind === 'text_only'
+  // The explorer lives on its own URL; keep this tab's evaluation in memory so it
+  // can show "your result" per scheme. Starting over clears it again.
+  useEffect(() => {
+    if (state.screen === 'results' && state.results.length > 0) rememberEvaluation(state.profile, state.results)
+    if (state.screen === 'language') forgetEvaluation()
+  }, [state.screen, state.results, state.profile])
+
+  // A transcript shown for one question must not linger over the next one.
+  useEffect(() => {
+    setHeard('')
+    setMicMessage(null)
+  }, [state.screen, state.currentFollowup?.field])
 
   // Voices can finish loading after first paint; re-check a couple of times before trusting "none".
   useEffect(() => {
@@ -83,61 +111,87 @@ export default function Flow() {
     }
   }, [])
 
+  // Leaving the flow must never leave a recognizer running or a voice talking.
+  useEffect(() => {
+    return () => {
+      answerListener.current?.abort()
+      storySession.current?.abort()
+      cancel()
+    }
+  }, [])
+
   function clearSilenceTimers() {
     window.clearTimeout(silenceTimer.current)
     window.clearTimeout(hardStopTimer.current)
   }
 
-  function startSilenceTimers(speakLang: string) {
+  function startSilenceTimers(langCode: LanguageCode) {
     clearSilenceTimers()
-    silenceTimer.current = window.setTimeout(() => speak(t(stringLangFor(speakLang as never), 'silence_nudge'), speakLang), SILENCE_NUDGE_MS)
+    const nudge = () => speak(t(langCode, 'silence_nudge'), speechLocaleFor(langCode))
+    silenceTimer.current = window.setTimeout(nudge, SILENCE_NUDGE_MS)
     hardStopTimer.current = window.setTimeout(forceStopListening, SILENCE_STOP_MS)
   }
 
-  function bumpSilenceNudge(speakLang: string) {
+  function bumpSilenceNudge(langCode: LanguageCode) {
     window.clearTimeout(silenceTimer.current)
-    silenceTimer.current = window.setTimeout(() => speak(t(stringLangFor(speakLang as never), 'silence_nudge'), speakLang), SILENCE_NUDGE_MS)
+    silenceTimer.current = window.setTimeout(
+      () => speak(t(langCode, 'silence_nudge'), speechLocaleFor(langCode)),
+      SILENCE_NUDGE_MS,
+    )
   }
 
   function forceStopListening() {
     clearSilenceTimers()
     storySession.current?.abort()
-    answerRecognizer.current?.abort()
+    answerListener.current?.abort()
+    answerListener.current = null
     setListening(false)
   }
 
   function dispatch(event: DialogEvent) {
-    const result = step(state, event)
-    setHistory((h) => [...h, state])
+    const prev = stateRef.current
+    const result = step(prev, event)
+    stateRef.current = result.state
+    setHistory((h) => [...h, prev])
     setState(result.state)
     runEffects(result.effects, result.state)
   }
 
   // A plain snapshot-restore undo: every dispatch already pushed the state it
-  // was leaving, so going back is just popping one off and silencing
-  // whatever audio was in flight — no need to replay the reducer or re-derive
-  // anything, since questionText/conflictText are pure functions of state.
+  // was leaving, so going back is just popping one off and silencing whatever
+  // audio was in flight — no need to replay the reducer or re-derive anything,
+  // since questionText/conflictText are pure functions of state.
   function goBack() {
-    setHistory((h) => {
-      if (h.length === 0) return h
-      cancel()
-      clearSilenceTimers()
-      storySession.current?.abort()
-      answerRecognizer.current?.abort()
-      setListening(false)
-      setInterim('')
-      setMicMessage(null)
-      setState(h[h.length - 1])
-      return h.slice(0, -1)
-    })
+    if (history.length === 0) return
+    cancel()
+    clearSilenceTimers()
+    storySession.current?.abort()
+    answerListener.current?.abort()
+    answerListener.current = null
+    setListening(false)
+    setInterim('')
+    setMicMessage(null)
+    const previous = history[history.length - 1]
+    stateRef.current = previous
+    setState(previous)
+    setHistory((h) => h.slice(0, -1))
   }
 
   function runEffects(effects: Effect[], next: DialogState) {
+    if (next.mode !== 'talk') return // type mode performs no voice effects at all
     const speakEffect = effects.find((e): e is Effect & { type: 'speak' } => e.type === 'speak')
     const listenEffect = effects.find((e): e is Effect & { type: 'listen' } => e.type === 'listen')
-    const nextLang = next.lang ?? 'en-IN'
+    const nextLang = next.lang ?? 'en'
     const startListening = () => {
-      if (listenEffect && listenEffect.mode !== 'story') startAnswerListening(listenEffect.mode, nextLang)
+      if (!listenEffect) return
+      // After repeated empty recognitions the mic stops reopening by itself: the
+      // screen already shows large buttons and a text box, and looping the same
+      // question forever is worse than handing control back.
+      if (next.lowConfidenceFailures >= LOW_CONFIDENCE_LIMIT) return
+      // In talk mode the question is spoken first, then the mic opens — including
+      // the opening story, so the person never has to hunt for the button.
+      if (listenEffect.mode === 'story') startStoryListening()
+      else startAnswerListening(listenEffect.mode, nextLang)
     }
     if (speakEffect) {
       const decision = chooseSpeech(nextLang, getAllVoices())
@@ -153,72 +207,89 @@ export default function Flow() {
     }
   }
 
-  function startAnswerListening(mode: ListenMode, listenLang: string) {
-    cancel() // interruption: a new listen cycle always wins over any speech still playing
-    const uiLang = stringLangFor(listenLang as never)
+  // Talk mode's answer loop: speak (in runEffects) -> listen -> settle with the
+  // best transcript seen -> reducer decides. Nothing here runs in type mode.
+  function startAnswerListening(mode: ListenMode, listenLang: LanguageCode) {
+    if (!isTalk()) return
+    cancel() // interruption: a new listen cycle always wins over speech still playing
+    clearSilenceTimers()
+    answerListener.current?.abort() // one answer at a time; never overlap two recognizers
+    answerListener.current = null
+    const uiLang = stringLangFor(listenLang)
     if (!isRecognitionSupported()) {
       setMicMessage(t(uiLang, 'recognition_unsupported_message'))
+      setListening(false)
       return
     }
-    setMicMessage(null)
+    // Any notice already on screen ("I could not hear anything") stays until the
+    // question or screen changes, so the explanation is not wiped by the retry.
     setInterim('')
     setListening(true)
     startSilenceTimers(listenLang)
-    const recognizer = createRecognizer(recognitionLocaleFor(listenLang as never), {
-      onResult: (result) => {
+
+    const listener = createAnswerListener(recognitionLocaleFor(listenLang), {
+      onPartial: (text) => {
         cancel()
         bumpSilenceNudge(listenLang)
-        if (!result.isFinal) {
-          setInterim(result.transcript)
-          return
-        }
+        setInterim(text)
+      },
+      onHeard: (text) => {
+        answerListener.current = null
         clearSilenceTimers()
         setListening(false)
         setInterim('')
-        handleSpokenAnswer(mode, result.transcript, result.confidence)
+        setHeard(text)
+        handleSpokenAnswer(mode, text)
       },
-      onError: (code: RecognitionErrorCode) => {
+      onGiveUp: (reason) => {
+        answerListener.current = null
         clearSilenceTimers()
         setListening(false)
-        if (code === 'not-allowed' || code === 'service-not-allowed') {
-          setMicMessage(t(uiLang, 'mic_denied_message'))
-        } else if (code === 'language-not-supported' || code === 'audio-capture') {
-          // The browser cannot listen in this language: say so, text input still works.
-          setMicMessage(t(uiLang, code === 'language-not-supported' ? 'language_unsupported_message' : 'mic_denied_message'))
-        } else {
-          // 'no-speech', 'network', 'aborted', etc: nothing wrong with the
-          // mic or the answer, just a transient engine hiccup (very common
-          // mid-sentence, right after a short word like "haan"). Treat it
-          // the same as a failed recognition instead of silently going
-          // quiet and leaving the person stuck with no further prompt.
-          setInterim('')
-          dispatch({ type: 'recognitionFailed' })
+        setInterim('')
+        if (reason === 'unsupported') {
+          setMicMessage(t(uiLang, 'recognition_unsupported_message'))
+          return
         }
+        if (reason === 'denied') {
+          setMicMessage(t(uiLang, 'mic_denied_message'))
+          return
+        }
+        if (reason === 'unavailable') {
+          setMicMessage(t(uiLang, 'language_unsupported_message'))
+          return
+        }
+        // Nothing usable was heard. Say so once, then let the reducer re-ask.
+        setMicMessage(t(uiLang, 'nothing_heard_message'))
+        dispatch({ type: 'recognitionFailed' })
       },
-      onEnd: () => setListening(false),
     })
-    answerRecognizer.current = recognizer
-    recognizer?.start()
+    answerListener.current = listener
+    listener.start()
   }
 
-  // A matched yes/no, number or conflict value is its own confidence signal —
-  // the engine reports low confidence for almost any short word ("haan"),
-  // which used to force a manual tap even when the word was parsed correctly.
-  // Only fall back to the confidence floor once nothing matched, to tell a
-  // garbled recognition (try again) from a real but off-topic answer.
-  function handleSpokenAnswer(mode: ListenMode, transcript: string, confidence: number) {
+  function stopAnswerListening() {
+    answerListener.current?.stop() // accepts whatever is on the screen right now
+  }
+
+  // A matched yes/no or number is a strong signal on its own; there is no
+  // confidence gate anywhere in here. If the text is on the screen, it is the
+  // answer. Structured questions only ask again when the words did not answer
+  // *this* question — never with a "your voice was unclear" message.
+  function handleSpokenAnswer(mode: ListenMode, transcript: string) {
     if (!transcript.trim()) {
       dispatch({ type: 'recognitionFailed' })
       return
     }
-    if (state.screen === 'conflict' && state.conflict) {
+    if (stateRef.current.screen === 'conflict' && stateRef.current.conflict) {
       const n = parseSpokenNumber(transcript)
-      const match = state.conflict.values.find((v) => v === n || String(v).toLowerCase() === transcript.trim().toLowerCase())
+      const match = stateRef.current.conflict.values.find(
+        (v) => v === n || String(v).toLowerCase() === transcript.trim().toLowerCase(),
+      )
       if (match !== undefined) {
         dispatch({ type: 'conflictResolved', value: match })
         return
       }
-      dispatch({ type: confidence < CONFIDENCE_FLOOR ? 'recognitionFailed' : 'offTopicAnswer' })
+      dispatch({ type: 'offTopicAnswer' })
       return
     }
     if (mode === 'yesno') {
@@ -227,41 +298,25 @@ export default function Flow() {
         dispatch({ type: 'yesNoAnswer', value })
         return
       }
-      dispatch({ type: confidence < CONFIDENCE_FLOOR ? 'recognitionFailed' : 'offTopicAnswer' })
-    } else if (mode === 'number') {
+      dispatch({ type: 'offTopicAnswer' })
+      return
+    }
+    if (mode === 'number') {
       const value = parseSpokenNumber(transcript)
       if (value !== null) {
         dispatch({ type: 'numberAnswer', value })
         return
       }
-      dispatch({ type: confidence < CONFIDENCE_FLOOR ? 'recognitionFailed' : 'offTopicAnswer' })
-    } else if (mode === 'open') {
-      // No structured value to validate against, but the engine's confidence
-      // score is unreliable enough (often near 0 for a perfectly clean
-      // transcript) that gating on it rejected answers the screen was
-      // already showing correctly. Trust any non-empty transcript instead.
-      dispatch({ type: 'textAnswer', text: transcript })
-    }
-  }
-
-  function toggleStoryMic() {
-    if (listening) {
-      clearSilenceTimers()
-      const result = storySession.current?.stop() ?? { transcript: '', confidence: 0 }
-      setListening(false)
-      setInterim('')
-      // Same reasoning as the question screens: an empty transcript means
-      // nothing was heard, which is the only signal worth trusting here —
-      // the engine's own confidence score has rejected perfectly readable
-      // stories before.
-      if (!result.transcript.trim()) {
-        dispatch({ type: 'recognitionFailed' })
-      } else {
-        dispatch({ type: 'storyDone', transcript: result.transcript })
-      }
+      dispatch({ type: 'offTopicAnswer' })
       return
     }
-    cancel() // interruption: tapping the mic always wins over any speech still playing
+    // Open answers have no shape to validate: any non-empty transcript is the answer.
+    dispatch({ type: 'textAnswer', text: transcript })
+  }
+
+  function startStoryListening() {
+    if (!isTalk()) return
+    cancel() // interruption: the mic always wins over speech still playing
     if (!isRecognitionSupported()) {
       setMicMessage(t(stringLang, 'recognition_unsupported_message'))
       return
@@ -273,14 +328,21 @@ export default function Flow() {
       (update) => {
         bumpSilenceNudge(lang)
         setInterim(update.transcript ? `${update.transcript} ${update.interim}`.trim() : update.interim)
+        // The browser can end a long recording by itself; the button and the
+        // waveform must follow the real state instead of pretending to listen.
+        setListening(update.listening)
       },
       (code) => {
         clearSilenceTimers()
         setListening(false)
-        if (code === 'not-allowed' || code === 'service-not-allowed') {
+        if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
           setMicMessage(t(stringLang, 'mic_denied_message'))
-        } else if (code === 'language-not-supported' || code === 'audio-capture') {
-          setMicMessage(t(stringLang, code === 'language-not-supported' ? 'language_unsupported_message' : 'mic_denied_message'))
+        } else if (code === 'language-not-supported') {
+          setMicMessage(t(stringLang, 'language_unsupported_message'))
+        } else {
+          // A transient error with text already captured: keep it and let the
+          // person submit what is on the screen.
+          setMicMessage(null)
         }
       },
     )
@@ -290,20 +352,64 @@ export default function Flow() {
     setListening(true)
   }
 
+  function toggleStoryMic() {
+    if (!isTalk()) return
+    if (listening) {
+      clearSilenceTimers()
+      const result = storySession.current?.stop() ?? { transcript: '', confidence: 0 }
+      setListening(false)
+      setInterim('')
+      // An empty transcript means nothing was heard. The engine's confidence score
+      // is not used: it rejected perfectly readable stories before.
+      if (!result.transcript.trim()) {
+        setMicMessage(t(stringLang, 'nothing_heard_message'))
+        dispatch({ type: 'recognitionFailed' })
+      } else {
+        dispatch({ type: 'storyDone', transcript: result.transcript })
+      }
+      return
+    }
+    startStoryListening()
+  }
+
   function submitStoryText(text: string) {
     dispatch({ type: 'storyDone', transcript: text })
   }
 
-  const isNight = !showAbout && NIGHT_SCREENS.has(state.screen)
+  // Manual "speak again" from a question screen: the same cycle a spoken question starts.
+  function listenToCurrentQuestion() {
+    if (!isTalk() || !state.lang) return
+    cancel()
+    startAnswerListening(questionMode(state), state.lang)
+  }
+
+  const isNight = !showAbout && !showExplore && NIGHT_SCREENS.has(state.screen)
   const primaryFallback = state.lowConfidenceFailures >= LOW_CONFIDENCE_LIMIT
   const showSkip = state.offTopicFailures >= OFF_TOPIC_LIMIT
 
   return (
     <div className={isNight ? 'flow theme-night' : 'flow'} lang={stringLang}>
-      <Header lang={stringLang} onBack={!showAbout && history.length > 0 ? goBack : undefined} />
-      {noVoice && <p className="no-voice-banner">{t(stringLang, 'no_voice_notice')}</p>}
+      <Header
+        lang={stringLang}
+        onBack={
+          showExplore
+            ? () => setShowExplore(false)
+            : !showAbout && history.length > 0
+              ? goBack
+              : undefined
+        }
+      />
+      {noVoice && !showExplore && <p className="no-voice-banner">{t(stringLang, 'no_voice_notice')}</p>}
 
-      <div key={showAbout ? 'about' : state.screen} className="screen-enter" ref={screenRef}>
+      <div
+        key={showAbout ? 'about' : showExplore ? 'explore' : state.screen}
+        className="screen-enter"
+        ref={screenRef}
+      >
+        {showExplore && (
+          <ExploreScreen lang={stringLang} results={state.results} onBack={() => setShowExplore(false)} />
+        )}
+
         {showAbout && (
           <>
             <LanguageSwitch value={aboutLang ?? stringLang} onChange={setAboutLang} />
@@ -311,14 +417,19 @@ export default function Flow() {
           </>
         )}
 
-        {!showAbout && state.screen === 'language' && (
+        {!showAbout && !showExplore && state.screen === 'language' && (
           <LanguageScreen onPick={(pickedLang) => dispatch({ type: 'languagePicked', lang: pickedLang })} />
         )}
 
-        {!showAbout && state.screen === 'story' && (
+        {!showAbout && !showExplore && state.screen === 'mode' && (
+          <ModeScreen lang={stringLang} onPick={(mode) => dispatch({ type: 'modePicked', mode })} />
+        )}
+
+        {!showAbout && !showExplore && state.screen === 'story' && (
           <StoryScreen
             profile={state.profile}
             lang={stringLang}
+            interactionMode={state.mode ?? 'talk'}
             listening={listening}
             interim={interim}
             primaryFallback={primaryFallback}
@@ -328,27 +439,33 @@ export default function Flow() {
           />
         )}
 
-        {!showAbout && (state.screen === 'readback' || state.screen === 'followup') && (
+        {!showAbout && !showExplore && (state.screen === 'readback' || state.screen === 'followup') && (
           <>
             <WhatIUnderstood profile={state.profile} lang={stringLang} mode="compact" />
             <QuestionScreen
               text={questionText(state, stringLang)}
               mode={questionMode(state)}
               lang={stringLang}
+              interactionMode={state.mode ?? 'talk'}
               quick={state.currentFollowup?.field === 'occupation'}
               listening={listening}
               interim={interim}
+              heard={heard}
+              notice={state.notice ? t(stringLang, state.notice) : null}
+              message={micMessage}
               primaryFallback={primaryFallback}
               showSkip={state.screen === 'followup' && showSkip}
               onYesNo={(value) => dispatch({ type: 'yesNoAnswer', value })}
               onNumber={(value) => dispatch({ type: 'numberAnswer', value })}
               onText={(text) => dispatch({ type: 'textAnswer', text })}
               onSkip={() => dispatch({ type: 'skip' })}
+              onListen={listenToCurrentQuestion}
+              onStop={stopAnswerListening}
             />
           </>
         )}
 
-        {!showAbout && state.screen === 'conflict' && state.conflict && (
+        {!showAbout && !showExplore && state.screen === 'conflict' && state.conflict && (
           <ConflictScreen
             text={conflictText(state, stringLang)}
             values={state.conflict.values}
@@ -357,7 +474,7 @@ export default function Flow() {
           />
         )}
 
-        {!showAbout && state.screen === 'results' && (
+        {!showAbout && !showExplore && state.screen === 'results' && (
           <>
             <WhatIUnderstood profile={state.profile} lang={stringLang} mode="results" />
             <ResultsScreen
@@ -366,11 +483,12 @@ export default function Flow() {
               lang={stringLang}
               onViewSheet={() => dispatch({ type: 'skip' })}
               onChangeLocation={() => dispatch({ type: 'locationCorrection' })}
+              onExplore={() => setShowExplore(true)}
             />
           </>
         )}
 
-        {!showAbout && state.screen === 'sheet' && (
+        {!showAbout && !showExplore && state.screen === 'sheet' && (
           <SheetScreen
             results={state.results}
             profile={state.profile}
@@ -385,11 +503,13 @@ export default function Flow() {
         onAbout={
           state.screen === 'sheet'
             ? undefined
-            : () =>
+            : () => {
+                setShowExplore(false)
                 setShowAbout((v) => {
                   if (v) setAboutLang(null)
                   return !v
                 })
+              }
         }
       />
     </div>

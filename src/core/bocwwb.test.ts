@@ -91,11 +91,14 @@ describe('Telangana BOCW Welfare Board registration', () => {
     expect(result.missing).toContain('worked_90_days_construction')
   })
 
-  it('points to the 90-day requirement as a prerequisite when it is missing', () => {
+  it('does not qualify when the person says they did not do 90 days of construction work', () => {
+    // Nothing in the catalogue can supply this fact, so this is a plain failed
+    // requirement — not a "do this first" prerequisite like a bank account.
     const result = matchSchemes({ ...base, worked_90_days_construction: false }, SCHEMES).find(
       (r) => r.id === 'telangana-bocwwb',
     )!
-    expect(result.status).toBe('needs_prerequisite')
+    expect(result.status).toBe('does_not_qualify')
+    expect(result.failed.map((f) => f.ruleId)).toContain('requires:worked_90_days_construction')
   })
 
   it('does not qualify outside the age band', () => {

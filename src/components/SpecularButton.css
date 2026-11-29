@@ -31,6 +31,10 @@
   overflow: clip;
 }
 
+.specular-button:hover {
+  transform: scale(1.03);
+}
+
 .specular-button:active {
   transform: scale(0.97);
 }

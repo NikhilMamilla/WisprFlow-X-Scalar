@@ -96,12 +96,14 @@ export default function ResultsScreen({
   lang,
   onViewSheet,
   onChangeLocation,
+  onExplore,
 }: {
   results: MatchResult[]
   profile: Profile
   lang: StringLang
   onViewSheet: () => void
   onChangeLocation?: () => void
+  onExplore?: () => void
 }) {
   // The scheme(s) that other results point to via unlocked_by: when the user qualifies for one
   // of those directly, it's the actionable first step, not just an ordinary "you qualify" item.
@@ -192,6 +194,17 @@ export default function ResultsScreen({
           </Button>
         )}
       </div>
+
+      {/* The result is the guide, not the whole catalogue: offer the rest. */}
+      {onExplore && (
+        <section className="results-explore">
+          <span className="eyebrow">{t(lang, 'explore_eyebrow')}</span>
+          <p className="results-explore-note">{t(lang, 'explore_cta_note')}</p>
+          <Button variant="secondary" onClick={onExplore}>
+            {t(lang, 'explore_cta', { total: SCHEMES.length })}
+          </Button>
+        </section>
+      )}
     </div>
   )
 }

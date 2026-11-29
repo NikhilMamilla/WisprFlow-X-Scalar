@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { FIXED_SAMPLE_SENTENCE, LANGUAGES, type VoiceLanguage } from './voice/languages'
+import {
+  FIXED_SAMPLE_SENTENCE,
+  LANGUAGES,
+  recognitionLocaleFor,
+  speechLocaleFor,
+  type VoiceLanguage,
+} from './voice/languages'
 import {
   createRecognizer,
   isRecognitionSupported,
@@ -30,8 +36,8 @@ function DiagnosticPage() {
   const recognizerRef = useRef<ReturnType<typeof createRecognizer>>(null)
 
   useEffect(() => {
-    setVoices(getVoicesForLanguage(lang.code))
-    const unsubscribe = onVoicesChanged(() => setVoices(getVoicesForLanguage(lang.code)))
+    setVoices(getVoicesForLanguage(speechLocaleFor(lang.code)))
+    const unsubscribe = onVoicesChanged(() => setVoices(getVoicesForLanguage(speechLocaleFor(lang.code))))
     return unsubscribe
   }, [lang])
 
@@ -43,7 +49,7 @@ function DiagnosticPage() {
   function startListening() {
     setErrorCode(null)
     setLiveTranscript('')
-    const recognizer = createRecognizer(lang.code, {
+    const recognizer = createRecognizer(recognitionLocaleFor(lang.code), {
       onResult: (result) => {
         setLiveTranscript(result.transcript)
         if (result.isFinal) setLastConfidence(result.confidence)
@@ -137,7 +143,7 @@ function DiagnosticPage() {
           rows={3}
         />
         <div className="button-row">
-          <button type="button" onClick={() => speak(speakText, lang.code)}>
+          <button type="button" onClick={() => speak(speakText, speechLocaleFor(lang.code))}>
             Speak
           </button>
           <button type="button" onClick={() => setSpeakText(lang.sample)}>

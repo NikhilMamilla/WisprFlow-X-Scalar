@@ -4,6 +4,123 @@ Architectural and product decisions that aren't obvious from the diff
 alone. Add a new entry below for anything a future session (or reviewer)
 would otherwise have to re-derive or re-litigate.
 
+## 2026-11-29 — The Scheme Explorer reads the catalogue; it never becomes a second one
+
+**Decision:** The explorer (`src/explore/`, `src/screens/ExploreScreen.tsx`) imports
+`SCHEMES` and computes its facets at runtime. It has no scheme list, no category list,
+no counts and no benefit text of its own.
+
+**Reason:** A catalogue screen is exactly where a project quietly forks its data: a
+hand-written category list that stops matching the data, a "7 schemes" headline that
+is wrong after the eighth is added, a benefit summary that is nicer than the source
+and therefore untrue. Deriving every option and every number means a dead filter is
+impossible and the overview cannot lie. A test pins the numbers (7 / 6 / 1 / 5) to the
+file so a change in data shows up as a failing expectation rather than a silent drift.
+
+**Consequences:** Adding a scheme changes the explorer with no code change — a new
+category, group or state becomes a filter on its own. The trade-off is that facet
+labels need an i18n key per value (`explore_label_category_*`); an unknown value falls
+back to the raw code rather than disappearing.
+
+## 2026-11-29 — Search prefers schemes that match the whole query
+
+**Decision:** `src/core/search.ts` matches word by word (whole words, filler words
+dropped, a synonym table for everyday words) and, when any scheme matches every word,
+returns only those; otherwise it falls back to partial matches.
+
+**Reason:** A single-substring search cannot answer "pension for elderly" (our text
+never says elderly) and a pure OR search cannot answer "test scheme 1999" (all two
+thousand schemes contain "test"). The two-level rule gets both: the precise query is
+precise, and the imprecise query still finds the closest thing instead of an empty
+screen. Whole-word matching, not substring, is what stops `no` matching `no fee`.
+
+**Consequences:** A query about something we do not cover (farmers, students, housing)
+returns nothing and the empty state says so. That is the honest outcome: inventing a
+near-match would be worse than an empty list.
+
+## 2026-11-29 — Explorer eligibility is the engine's verdict, relabelled only
+
+**Decision:** The explorer maps `MatchResult.status` onto four filterable buckets and
+shows the same reason strings as the result screen. It never re-evaluates a scheme and
+never guesses.
+
+**Reason:** Two explanations of one decision is how a product starts contradicting
+itself. `not_needed` ("you already have this") is shown as a label but is deliberately
+not part of "you may qualify", and a scheme with no result is never counted by an
+eligibility filter.
+
+**Consequences:** Opening the catalogue after a journey requires those results, so
+`src/explore/session.ts` keeps the last evaluation in memory for this tab only.
+Refreshing `/explore` on a new tab shows the catalogue without statuses rather than
+pretending it knows the person — consistent with the app storing nothing.
+
+## 2026-11-29 — "Opens up later" only when a scheme can actually unlock it
+
+**Decision:** `matchScheme` returns `needs_prerequisite` only when another scheme in
+the catalogue provides the failed `requires` field. Otherwise the failed
+requirement is reported as `does_not_qualify`.
+
+**Reason:** Walking the demo story end to end showed the Telangana BOCW card sitting
+under "This opens up after that" for a street vendor who had just answered *no* to
+90 days of construction work. Nothing in the catalogue can supply that fact, so the
+card told them to wait for something that could never happen. A bank account is a
+real prerequisite (PM Jan Dhan provides it); a past work history is not.
+
+**Consequences:** `src/core/bocwwb.test.ts` and `src/core/matcher.test.ts` pin the new
+classification. No rules in `data/schemes.json` changed — the same people are
+eligible for the same schemes, they are just told the truth about why not.
+
+## 2026-11-29 — Talk and Type are a reducer decision, not a UI flag
+
+**Decision:** The chosen interaction mode lives in `DialogState.mode`, and
+`src/core/dialog.ts` emits no `speak` or `listen` effect at all in type mode.
+The UI cannot start the microphone for a screen the reducer did not ask to listen
+on.
+
+**Reason:** The app used to jump straight from language selection into a
+voice-first story screen, which both surprised people who wanted to type and made
+it impossible to promise "type mode never touches the mic" honestly. Gating only
+in React would have left the guarantee one refactor away from breaking. Putting it
+in the pure reducer makes it testable without a browser (`src/core/mode.test.ts`
+walks a whole typed journey and counts zero voice effects) and verifiable in a real
+browser (the Playwright suite asserts no recognizer is ever constructed).
+
+**Consequences:** `languagePicked` now shows the mode screen instead of the story
+screen, and `modePicked` is the only event that can start a voice cycle. Every
+speak/listen question goes through `voiceOrText()`.
+
+## 2026-11-29 — No confidence threshold anywhere in answer acceptance
+
+**Decision:** Remove the 0.6 confidence floor. A non-empty transcript that is on
+screen is accepted: open questions take it verbatim, yes/no and number questions
+try to parse it and otherwise ask again with an off-topic hint (never "your voice
+was unclear").
+
+**Reason:** The Web Speech API reports ~0 confidence for short words even when the
+transcript is exactly right ("haan"), and Android Chrome routinely ends a run
+without ever marking a result final. Both caused visible, correct text to be
+discarded. The visible transcript is the only signal that is actually reliable.
+
+**Consequences:** `src/voice/answer.ts` owns the one-shot listening lifecycle:
+it keeps interim text, accepts on stop/onend, ignores an empty final result, and
+lets an error after usable text still submit. Confidence is no longer read at all.
+
+## 2026-11-29 — English is a fourth UI language, Hinglish keeps its own code
+
+**Decision:** `LanguageCode` is `'hi' | 'te' | 'hinglish' | 'en'`. Hinglish is
+recognised as `hi-IN` and prefers a Hindi voice; English is recognised as `en-IN`
+and never borrows a Hindi voice (it has its own English text to read).
+
+**Reason:** Hinglish and English are different written languages with the same
+spoken tag family. Sharing one code (the old `en-IN`) would have meant either
+speaking English text with a Hindi voice or showing Roman Hindi to someone who
+picked English. The locale mapping lives in `src/voice/languages.ts`, so the rest
+of the app never handles a BCP-47 tag.
+
+**Consequences:** `src/i18n/strings.ts` keeps hi/te/hinglish; `src/i18n/english.ts`
+holds English, and a test fails if the key sets drift. The catalogue's `en` field is
+read for English, and `en_roman` for Hinglish.
+
 ## 2026-11-28 — Keep `citizen.ts` and `journey.ts` disconnected from the live app
 
 **Decision:** Do not wire `src/core/citizen.ts` (M9.5 citizen explanation

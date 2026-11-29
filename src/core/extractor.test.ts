@@ -177,6 +177,6 @@ describe('extractWithConflicts', () => {
 describe('extract (async ExtractFn)', () => {
   it('resolves to the same profile as the sync core', async () => {
     const text = 'umar 32 saal'
-    expect(await extract(text, 'en-IN')).toEqual(extractProfile(text))
+    expect(await extract(text, 'hinglish')).toEqual(extractProfile(text))
   })
 })

@@ -3,6 +3,7 @@ import { ASKABLE_FIELDS } from '../core/followups'
 import { type MatchStatus } from '../core/matcher'
 import { compileChecks } from '../core/rules'
 import { SCHEMES } from '../core/schemes'
+import { ENGLISH } from './english'
 import { STRINGS } from './strings'
 
 // Every status the matcher can return must have a spoken/displayed label.
@@ -36,14 +37,19 @@ function requiredKeys(): string[] {
     for (const check of compileChecks(scheme)) keys.add(`rule_${check.ruleId.replace(':', '_')}`)
   }
 
+  // The mode picker is the screen the citizen flow cannot work without.
+  for (const key of ['choose_language', 'mode_title', 'mode_talk_title', 'mode_type_title']) keys.add(key)
+
   return [...keys]
 }
 
-describe('every key the dialog/UI can build has hi and en strings', () => {
+describe('every key the dialog/UI can build has text in all four languages', () => {
   it.each(requiredKeys())('%s', (key) => {
     const entry = STRINGS[key]
     expect(entry, `missing STRINGS entry for "${key}"`).toBeDefined()
     expect(entry.hi, `missing hi text for "${key}"`).toBeTruthy()
-    expect(entry.en, `missing en text for "${key}"`).toBeTruthy()
+    expect(entry.hinglish, `missing hinglish text for "${key}"`).toBeTruthy()
+    expect(entry.te, `missing te text for "${key}"`).toBeTruthy()
+    expect(ENGLISH[key], `missing en text for "${key}"`).toBeTruthy()
   })
 })

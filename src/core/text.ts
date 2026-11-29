@@ -38,6 +38,9 @@ export interface Tokens {
 export function tokenize(text: string): Tokens {
   const prepared = text
     .replace(/[‌‍]/g, '')
+    // English contractions carry meaning ("don't have a bank account"): keep them as
+    // one word so a negation is not split into "don" + "t".
+    .replace(/['\u2019]/g, '')
     .replace(/(\d),(?=\d)/g, '$1') // 10,000 -> 10000
     .replace(/\b[a-z](?:\.[a-z])+\.?/gi, (m) => m.replace(/\./g, '')) // P.F. -> PF
     .replace(/[,.!?।॥;:]+/g, ` ${BOUNDARY} `)

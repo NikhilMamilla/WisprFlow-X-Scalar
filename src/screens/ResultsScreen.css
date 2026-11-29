@@ -156,6 +156,31 @@
   }
 }
 
+/* the door out of the personal result into the whole catalogue */
+.results-explore {
+  margin-top: var(--sp-4);
+  padding: var(--sp-2);
+  text-align: center;
+  background: var(--cream2);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+}
+
+.results-explore .eyebrow {
+  margin-bottom: var(--sp-1);
+}
+
+.results-explore-note {
+  font-size: var(--fs-small);
+  color: var(--ink2);
+  margin: 0 0 var(--sp-2);
+}
+
+.results-explore .btn,
+.results-explore .app-btn {
+  margin: 0 auto;
+}
+
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   .result-card {
     transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);

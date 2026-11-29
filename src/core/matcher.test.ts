@@ -83,6 +83,18 @@ describe('matchSchemes', () => {
     ])
   })
 
+  it('a requirement no scheme can provide is a disqualification, not a "later" step', () => {
+    // Answered "no" to 90 days of construction work: nothing in the catalogue
+    // can unlock that, so telling the person it "opens up later" would be a lie.
+    const bocwwb = byId(
+      matchSchemes({ ...eligibleVendor, state: 'Telangana', worked_90_days_construction: false }),
+      'telangana-bocwwb',
+    )
+    expect(bocwwb.status).toBe('does_not_qualify')
+    expect(bocwwb.unlocked_by).toBeUndefined()
+    expect(bocwwb.failed.map((f) => f.ruleId)).toContain('requires:worked_90_days_construction')
+  })
+
   it('a real disqualification (age) takes priority over a prerequisite gap on the same scheme', () => {
     const pmsym = byId(matchSchemes({ ...eligibleVendor, age: 42, has_bank_account: false }), 'pmsym')
     expect(pmsym.status).toBe('does_not_qualify')

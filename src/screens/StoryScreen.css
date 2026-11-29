@@ -105,7 +105,7 @@
   margin-top: var(--sp-1);
 }
 
-.fallback-buttons .btn {
+.fallback-buttons .app-btn {
   font-size: var(--fs-small);
 }
 
@@ -113,14 +113,34 @@
   .fallback-buttons {
     flex-direction: row;
   }
-  .fallback-buttons .btn {
+  .fallback-buttons .app-btn {
     flex: 1;
   }
 }
 
-.fallback.primary-fallback .btn-primary,
+.fallback.primary-fallback .app-btn--primary,
 .fallback.primary-fallback .type-box {
   box-shadow: var(--shadow);
+}
+
+/* Type mode: the typed box is the main action, so give it the room. */
+.story-screen--type .story-content {
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+/* Both hints sit on the night story background, so they use the light text
+   tokens — dark ink here was unreadable. */
+.type-hint {
+  font-size: var(--fs-body);
+  color: var(--cream);
+  margin: 0 0 var(--sp-1);
+}
+
+.voice-hint {
+  font-size: var(--fs-small);
+  color: var(--cream2);
+  margin: var(--sp-1) 0 0;
 }
 
 .mic-message {

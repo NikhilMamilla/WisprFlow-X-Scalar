@@ -88,12 +88,19 @@ export function matchScheme(
   if (result.prerequisiteFailures.length > 0) {
     const prerequisites = result.prerequisiteFailures.map((f) => f.detail.field as BooleanField)
     const unlocked_by = providers.get(prerequisites[0])?.[0]
+    // "Do this first / later" only makes sense when some scheme can actually
+    // provide what is missing (PM Jan Dhan provides has_bank_account). A
+    // requirement nothing can unlock — e.g. 90 days of construction work the
+    // person has said they did not do — is a plain eligibility failure, and
+    // presenting it as "unlocks later" would tell them to chase something that
+    // cannot happen.
+    if (!unlocked_by) return { ...evaluated, status: 'does_not_qualify', missing: result.missing }
     return {
       ...evaluated,
       status: 'needs_prerequisite',
       missing: result.missing,
       prerequisites,
-      ...(unlocked_by ? { unlocked_by } : {}),
+      unlocked_by,
     }
   }
   // One known failure settles it, even with other fields still unknown.

@@ -1,3 +1,5 @@
+import type { LanguageCode } from '../core/dialog'
+
 export interface VoiceOption {
   name: string
   lang: string
@@ -44,7 +46,16 @@ export function speak(text: string, lang: string, onEnd?: () => void): void {
   const prefix = lang.split('-')[0].toLowerCase()
   const candidates = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(prefix))
   const voice = candidates.find((v) => !isLikelyMaleVoice(v.name)) ?? candidates[0]
-  if (voice) utterance.voice = voice
+  if (voice) {
+    // Some engines throw when handed a voice object they did not create
+    // (Safari, and any injected/third-party voice list). A missing voice must
+    // never stop the question from being spoken at all.
+    try {
+      utterance.voice = voice
+    } catch {
+      /* fall back to the engine's default voice for this lang */
+    }
+  }
   if (onEnd) {
     utterance.onend = onEnd
     utterance.onerror = onEnd
@@ -86,19 +97,24 @@ export type SpeechDecision =
   | { kind: 'text_only' } // no usable voice: show text, don't call speechSynthesis
 
 // Pure: decides which voice/language to speak with, given what's installed.
-// Telugu never borrows another language's voice. Hindi may fall back to
-// en-IN. Hinglish is Roman Hindi, not really a separate language, so it
-// prefers an actual hi-IN voice over a (usually male, by default on most
-// systems) English one, and only falls back to en-IN if no Hindi voice
-// exists at all.
-export function chooseSpeech(lang: string, voices: VoiceOption[]): SpeechDecision {
-  if (lang === 'en-IN') {
+// Telugu never borrows another language's voice. Hindi may fall back to en-IN
+// (speaking the English text). Hinglish is Roman Hindi, not really a separate
+// language, so it prefers an actual hi-IN voice over a (usually male, by default
+// on most systems) English one, and only uses en-IN if there is no Hindi voice at
+// all. English never borrows a Hindi voice: it has its own text and its own voice.
+export function chooseSpeech(lang: LanguageCode, voices: VoiceOption[]): SpeechDecision {
+  if (lang === 'hinglish') {
     if (hasVoiceFor('hi', voices)) return { kind: 'voice', speakLang: 'hi-IN' }
     if (hasVoiceFor('en', voices)) return { kind: 'voice', speakLang: 'en-IN' }
     return { kind: 'text_only' }
   }
-  const prefix = lang.split('-')[0].toLowerCase()
-  if (hasVoiceFor(prefix, voices)) return { kind: 'voice', speakLang: lang }
-  if (lang === 'hi-IN' && hasVoiceFor('en', voices)) return { kind: 'fallback_en', speakLang: 'en-IN' }
+  if (lang === 'en') {
+    return hasVoiceFor('en', voices) ? { kind: 'voice', speakLang: 'en-IN' } : { kind: 'text_only' }
+  }
+  if (lang === 'te') {
+    return hasVoiceFor('te', voices) ? { kind: 'voice', speakLang: 'te-IN' } : { kind: 'text_only' }
+  }
+  if (hasVoiceFor('hi', voices)) return { kind: 'voice', speakLang: 'hi-IN' }
+  if (hasVoiceFor('en', voices)) return { kind: 'fallback_en', speakLang: 'en-IN' }
   return { kind: 'text_only' }
 }

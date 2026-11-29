@@ -9,9 +9,9 @@ The rules the screens follow. They are checked by hand in a browser at the sizes
 | `--fs-h2` | 1.5rem | section and results headings |
 | `--fs-question` | 1.5rem | the one question on screen |
 | `--fs-h3` | 1.25rem | card titles |
-| `--fs-body` | 1.125rem | main text |
-| `--fs-small` | 1rem | secondary text |
-| `--fs-meta` | 0.875rem | labels, dates, chips (never smaller) |
+| `--fs-body` | 1.25rem (20px) | main text — the baseline for this audience |
+| `--fs-small` | 1.125rem | secondary text, hints |
+| `--fs-meta` | 1rem | labels, dates, eyebrows (never smaller) |
 
 Hindi and Telugu get line-height 1.65 and are never uppercased or letter-spaced.
 
@@ -28,7 +28,9 @@ Hindi and Telugu get line-height 1.65 and are never uppercased or letter-spaced.
 
 ## Layout
 - The shell is header / screen / footer and is exactly one viewport (`100dvh`) when the content fits.
-- Voice screens (language, story, read-back, question, conflict) must not scroll.
+- Voice screens (language, mode, story, read-back, question, conflict) must not scroll.
+- The language screen and the Talk/Type screen each offer exactly two or four large, equally weighted choices — never a default the person can fall into by accident.
+- The Scheme Explorer is the one screen that may scroll and hold a grid: filters sit in a sticky 280px column from 900px, collapse behind a single 48px button below that, and cards are one column on a phone, two from 600px, three from 1400px.
 - No horizontal scroll down to 320px. No inner scroll areas. No element overlaps another.
 - No `position: fixed` except the skip link.
 
@@ -37,4 +39,6 @@ Hindi and Telugu get line-height 1.65 and are never uppercased or letter-spaced.
 - Status is always written out, never colour alone.
 
 ## Sizes checked
-375x667, 375x812, 412x915, 768x1024, 1024x768, 1366x768.
+320, 375, 430, 768, 1024, 1440 and 1920 px wide. The browser suite
+(`e2e/haq-bolo.spec.ts`) asserts there is no horizontal overflow at each width,
+and that the two mode cards stay a usable tap target at 320px.

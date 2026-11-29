@@ -38,7 +38,7 @@
   max-width: 420px;
 }
 
-.yesno-buttons .btn {
+.yesno-buttons .app-btn {
   font-size: var(--fs-h3);
   min-height: var(--sp-7);
 }
@@ -80,8 +80,8 @@
   text-align: center;
 }
 
-.number-input-row .btn,
-.open-input-row .btn {
+.number-input-row .app-btn,
+.open-input-row .app-btn {
   width: 100%;
   max-width: 220px;
 }
@@ -96,7 +96,7 @@
   margin-top: var(--sp-3);
 }
 
-.occupation-quick .btn {
+.occupation-quick .app-btn {
   width: auto;
   flex: 1 1 40%;
   min-height: var(--sp-6);
@@ -105,12 +105,66 @@
 }
 
 /* after two low-confidence failures: make the manual controls the obvious choice */
-.primary-fallback .yesno-buttons .btn,
-.primary-fallback .number-input-row .btn,
+.primary-fallback .yesno-buttons .app-btn,
+.primary-fallback .number-input-row .app-btn,
 .primary-fallback .number-input {
   box-shadow: var(--shadow);
 }
 
 .skip-button {
   margin-top: var(--sp-2);
+}
+
+/* An unrecognised place or a microphone problem: always visible text, never a
+   technical error code. */
+.question-notice {
+  background: var(--pink);
+  color: var(--ink);
+  border-radius: var(--radius-card);
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--fs-small);
+  margin: 0 0 var(--sp-2);
+  max-width: 420px;
+}
+
+/* What the app heard, kept on screen so the person can see it was understood. */
+.heard-line {
+  font-size: var(--fs-small);
+  color: var(--ink);
+  background: var(--mint);
+  border-radius: var(--radius-pill);
+  padding: 4px var(--sp-2);
+  margin: 0 0 var(--sp-2);
+  max-width: 420px;
+  overflow-wrap: anywhere;
+}
+
+.number-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.field-error {
+  font-size: var(--fs-small);
+  color: var(--ink);
+  background: var(--pink);
+  border-radius: var(--radius-card);
+  padding: var(--sp-1) var(--sp-2);
+  margin: var(--sp-1) 0 0;
+  max-width: 420px;
+}
+
+.question-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+  width: 100%;
+}
+
+.question-actions .app-btn {
+  min-width: 160px;
 }

@@ -1,4 +1,9 @@
-# Haq Bolo — Master Plan (single source of truth)
+# Haq Bolo — Master Plan (historical: pre-submission sequencing)
+
+> **Status: historical.** Everything sequenced below was completed and verified
+> before submission. For what the product actually does today, read
+> [`README.md`](README.md) and [`docs/README.md`](docs/README.md); this file is
+> kept as the record of how the last two days were ordered.
 
 Written: 2026-11-28. Deadline: Mon 30 Nov 2026, 11:59pm IST. No resubmission.
 This document supersedes informal planning for what remains before submission.

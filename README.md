@@ -1,16 +1,211 @@
 # Haq Bolo
 
-*Speak your rights.* A voice-first scheme finder for India's informal workers. The worker talks, the app asks a few short follow-up questions, then says which government schemes to chase first and prints a sheet of what to carry.
+**Speak your rights, find your schemes.**
 
-Built for Scaler x Wispr Flow "India Runs on Voice", Round 2 (Team Abhyudaya).
+A voice-first (or type-first) government-scheme finder for India's informal workers.
+The worker chooses a language and whether they want to talk or type, tells the app
+about their life, answers at most four short follow-ups, and gets back the schemes
+to chase first — with the exact rule that matched or failed, the official source,
+and a printable sheet of what to carry.
 
-**Why it matters:** eligibility rules for welfare schemes are scattered across government sites, forms and offices, written for people who can read and navigate them confidently. A street vendor or construction worker often can't take that for granted, and mistyping or misunderstanding a rule can cost a day's wages chasing a scheme they never qualified for. Haq Bolo turns "which schemes am I actually eligible for" into a conversation in the worker's own language, answered by code that explains its reasoning instead of a model that might guess.
+Built for Scaler × Wispr Flow "India Runs on Voice", Round 2 · Team Abhyudaya.
 
-**At a glance:**
-- Voice-first in Hindi, Telugu and Hinglish — speaks, listens, and falls back to typed input or a sample story with zero setup.
-- Eligibility is **deterministic, rule-based code** over a hand-verified dataset — never an LLM decision, so a result can always be traced back to the exact rule and source behind it.
-- Runs with **zero secrets**: `docker compose up`, no `.env`, no API key, no account.
-- 727 automated tests, clean type-check, and the full voice flow verified on a real Android phone and a laptop (`docs/VOICE_FINDINGS.md`, `docs/MANUAL_TESTS.md`).
+---
+
+## The problem
+
+Eligibility rules are scattered across department websites, PDFs and office
+counters, written in a register most people never use. A street vendor, a
+construction worker or a delivery rider often cannot spend a day reading them, and
+cannot afford a wasted trip to an office for a scheme they were never eligible for.
+
+The information exists. What is missing is a way in that does not assume the reader
+can read English, can type a form, and understands what "annual family income from
+all sources" means.
+
+## The solution
+
+Haq Bolo turns "which schemes am I actually eligible for?" into a short conversation
+in the worker's own language, answered by plain, auditable code — never by a model
+guessing.
+
+Two things make it different from another scheme directory:
+
+1. **The decision is deterministic.** Eligibility is TypeScript over a JSON rule
+   file. Every result carries the rule that passed or failed, the value it compared,
+   and whether that scheme's rules have been verified against an official source.
+   No language model decides whether you qualify.
+2. **The interface starts where the person is.** Voice in four languages, plus a
+   complete typed journey for anyone who cannot or does not want to speak — chosen
+   explicitly, on its own screen, before anything asks for a microphone.
+
+## How it works
+
+```
+Language -> Talk or Type -> Your story -> Up to 4 follow-ups -> Results -> Printed sheet
+                                                                     \-> All schemes (search, filter, read)
+```
+
+- **Language.** हिन्दी, తెలుగు, Hinglish or English. Nothing is spoken and no
+  microphone permission is requested on this screen.
+- **Talk or Type.** Two large, clearly different choices. Talk speaks each question
+  and listens for the answer. Type never touches the microphone at all.
+- **Your story.** Talk: say what you do, who lives with you, what you earn. Type:
+  write the same thing. "Play a sample" fills it in for a demo without a microphone.
+- **Follow-ups.** At most four, one at a time, each answerable by a number or yes/no.
+  Age and income are read back and confirmed before they are used. Anything not said
+  stays unknown — never guessed.
+- **Results.** Grouped as: do this first · you qualify · unlocks after · maybe, more
+  information needed · not eligible right now. Each card explains itself.
+- **Sheet.** A printable list of documents to carry. It says on it that it is
+  guidance, not an application.
+- **All schemes.** The result is a guide, not a fence: one button opens the whole
+  catalogue, searchable and filterable, with the same rules, documents and official
+  sources — and your own result marked on every scheme you have already been checked
+  against.
+
+### Talk mode
+
+1. The question is spoken in the chosen language.
+2. When the voice finishes, the microphone opens by itself — no button to hunt for.
+3. What is being heard appears on screen as it arrives.
+4. When a result is final, it is accepted and the next question begins.
+5. If the browser ends the recognition run with only a partial transcript, **that
+   partial transcript is still the answer**, because it is what the person can see.
+6. If nothing usable was heard, a plain sentence says so and the question is asked
+   again. After two empty attempts the large yes/no buttons and the text box become
+   the primary controls and the microphone stops reopening by itself.
+7. "Speak again" and "Stop listening" are always available on a question.
+
+### Type mode
+
+Every question is readable and answerable as text. No microphone initialisation, no
+permission request, no listening animation, no voice warnings. The only mention of
+voice is one small line: *"If typing is difficult, you can use your voice too."*
+
+Number and place answers are validated — an empty box, a word, a negative number or
+an unknown state name gets a short explanation and the same question again.
+
+## The whole catalogue, not just your matches
+
+**"Explore all 7 schemes"** sits at the end of every result, and the same screen is
+served at `/explore` (linked from the landing page) for anyone who wants to browse
+before answering anything.
+
+- **Search that works without official names.** Queries are split into words, filler
+  words are dropped, and a small synonym table maps everyday words onto the
+  catalogue's own concepts — `thela` finds PM SVANidhi, `bima` finds the insurance
+  schemes, `khata` finds PM Jan Dhan. When one scheme matches every word it is the
+  only result; when none does, partial matches are shown rather than nothing. A topic
+  we do not cover (farmers, students, housing) honestly returns no schemes.
+- **Filters that exist because the data does.** Who it is for, kind of help, where it
+  applies, and — once you have answered the questions — your own result (you may
+  qualify · one step away · more information needed · does not match). Every option
+  and every count is computed from `data/schemes.json`, so no filter can be dead and
+  no number can drift from the catalogue.
+- **Every card is a way in.** Category, the plain-language benefit, where it applies,
+  and your status if you have one. The detail view lists the rules in words ("Age 18
+  to 59", "You need 90 days or more of construction work"), the documents to carry,
+  the application steps when our record has them, who runs the scheme, when it was
+  last checked, the research note where sources disagree, and the official source
+  link.
+- **No invented benefits.** There is no benefit amount, deadline or department in the
+  UI that is not in the data. Where a record has no application steps, the screen
+  says so instead of leaving a gap.
+- **The best of both.** Your personal result is a guide; the catalogue is the library.
+  Opening the catalogue keeps your answers, so every scheme you were evaluated
+  against still shows the verdict and the reason.
+
+## Languages
+
+| Picker | UI text | Recognition | Speech output |
+| --- | --- | --- | --- |
+| हिन्दी | Devanagari Hindi | `hi-IN` | `hi-IN`, else an English voice reading the English text |
+| తెలుగు | Telugu | `te-IN` | `te-IN` only, otherwise text-only with a notice |
+| Hinglish | Roman Hindi | `hi-IN` (Hinglish is mostly Hindi words in a mixed sentence) | `hi-IN` when available |
+| English | English | `en-IN` | `en-IN` only |
+
+Every user-facing string is in a dictionary, not in a component: `src/i18n/strings.ts`
+holds Hindi, Telugu and Hinglish; `src/i18n/english.ts` holds English. A test fails
+if the two key sets ever drift apart, if Telugu silently falls back to Hindi, or if a
+screen hardcodes Hindi text.
+
+Scheme names, benefits and documents come from the catalogue's own localized fields.
+Telugu screen text is written but **still needs native review**; the file marks it.
+
+## Eligibility engine
+
+`src/core/rules.ts` compiles a scheme's rules once, then evaluates them per profile:
+
+- `age_min`, `age_max`, `income_max_monthly`, `occupation_in`, `urban_only`
+- `not` (a fact must be false), `requires` (a fact must be true), `only_if`
+- geography (a state scheme does not apply outside its states)
+
+Missing information is never a pass and never a fail. Statuses: `qualifies`,
+`needs_prerequisite`, `needs_info`, `does_not_qualify`, `not_needed`,
+`not_applicable`. A scheme whose rules are not fully verified can never read
+"You qualify" — it reads "Likely — confirm at the office".
+
+The catalogue is hand-built and deliberately small: **7 schemes — 6 national and
+1 Telangana**. The About screen inside the app says so plainly, and the landing page
+repeats it.
+
+| Scheme | Scope |
+| --- | --- |
+| e-Shram registration | national |
+| PM-SYM (pension) | national |
+| PMSBY (accident insurance) | national |
+| PMJJBY (life insurance) | national |
+| PM SVANidhi (street vendor loan) | national |
+| PM Jan Dhan Yojana (bank account) | national |
+| Telangana BOCWWB registration | Telangana |
+
+New schemes are data, not code: add one object to `data/schemes.json` (or import a
+research file), run `npm run validate:catalogue -- <file>`, and the matcher, results
+screen, document list and sheet pick it up. An invalid scheme rejects the whole
+batch atomically.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[Language screen] --> B[Talk or Type]
+    B -->|Talk| C1[Speak question]
+    C1 --> D1[Microphone opens]
+    D1 --> E1[Answer listener: final / interim / error-after-text]
+    E1 --> F[Accept the visible transcript]
+    B -->|Type| C2[Read the question]
+    C2 --> D2[Typed answer]
+    D2 --> F
+    F --> G[src/core/dialog.ts reducer]
+    G --> H[src/core/extractor.ts -> Profile, null = not said]
+    G --> I[src/core/matcher.ts + rules.ts]
+    I --> J[Results grouped by what to do first]
+    J --> K[Printable sheet]
+    G -.->|read-back, follow-ups| C1
+```
+
+Everything that decides an answer is pure TypeScript in `src/core` — no React, no
+DOM, no server import — so the same code runs in the browser, in the test suite and
+in the catalogue CLI. The UI performs the effects the reducer asks for; the reducer
+is what knows whether a voice is involved at all.
+
+`docs/ARCHITECTURE.md` has the data model, the rule engine, geography matching,
+dependency handling, the catalogue import format, and the full speech lifecycle.
+
+### Stack
+
+| Part | Choice |
+| --- | --- |
+| Language | TypeScript everywhere |
+| Frontend | Vite + React 19 |
+| Server | ~40 lines of Node 20 + Express: static build + `GET /healthz` |
+| Speech | the browser's own Web Speech API (recognition + `speechSynthesis`) |
+| Data | `data/schemes.json`, validated at load |
+| Tests | Vitest (unit/integration) + Playwright (real browser, simulated speech) |
+
+No database, no accounts, no analytics, no external API. The app needs no secret
+keys of any kind.
 
 ## Run it
 
@@ -18,134 +213,127 @@ Built for Scaler x Wispr Flow "India Runs on Voice", Round 2 (Team Abhyudaya).
 docker compose up
 ```
 
-Then open http://localhost:3000. No `.env` file is required: the app runs fully without any API key. See `.env.example` for the optional `LLM_API_KEY`.
+Then open <http://localhost:3000>. No `.env` file, no API key, no signup.
 
 Without Docker:
 
 ```
 npm ci
-npm run dev
+npm run dev          # http://localhost:5173
 ```
 
-The production server (`npm run build && npm run server`) serves the built frontend and `GET /healthz`.
-
-**Testing the mic on a phone:** Chrome refuses `getUserMedia`/`SpeechRecognition` on any origin that isn't `https://` or `localhost` — a plain `http://<laptop-lan-ip>:5173` address fails with a `not-allowed` error and no permission prompt at all. To test on a real phone against your dev server, tunnel it over HTTPS (e.g. `ngrok http 5173`) and use the printed `https://*.ngrok-free.app` address instead. Vite's `server.allowedHosts` in `vite.config.ts` already allows `.ngrok-free.app`/`.ngrok-free.dev` hostnames for this.
-
-## What it does
-
-- Pick a language: Hindi, Telugu or Hinglish.
-- Say your situation (or type it, or play the sample story).
-- The app extracts age, work, income, city/village, bank account and a few yes/no facts.
-- It asks at most four follow-ups, one at a time, and reads age and income back before using them.
-- It matches the profile against the scheme catalogue with plain code and explains each result: why you qualify, which rule failed, what is still unknown, or what to do first.
-- Results are grouped as: do this first, you qualify, unlocks after, maybe, not currently eligible.
-- If a scheme depends on where you live, the app asks for your state (and district) — once, in your language — and never treats "don't know" as a rejection. National schemes never ask.
-- A printable sheet lists the documents to carry. It says on it that it is guidance, not an application.
-
-It deliberately does **not** depend on an LLM. Eligibility is deterministic and explainable.
-
-## Languages
-
-| Picker | Recognition | Speech output | UI text |
-| --- | --- | --- | --- |
-| Hindi | `hi-IN` | `hi-IN` | Devanagari Hindi |
-| Telugu | `te-IN` | `te-IN` when a Telugu voice exists, otherwise text only with a notice | Telugu |
-| Hinglish | `hi-IN` (Hinglish speech is mostly Hindi words) | `en-IN` | Roman Hindi |
-
-Every user-facing string lives in `src/i18n/strings.ts`. Telugu UI text is written but **needs native review**; it is marked in the file. Scheme content falls back Telugu -> Hindi, never to English or Roman script (`src/core/localization.ts`).
-
-## Pilot plan (targets, not results)
-
-The first target is about 200 street vendors and construction workers in two or three markets and labour adda points in Hyderabad, using the Telugu and Hindi voice flow. The measures we would use: at least 80% finish a session without help, a CSC operator agrees with at least 95% of 50 reviewed sessions, and at least 40% of workers contacted after 30 days enrolled in one scheme. These are targets. There is no baseline or pilot data yet.
-
-## What it depends on
-
-- **Speech:** the browser's Web Speech API. On Chrome, recognition is done by the browser vendor's speech service, so audio leaves the device; the About screen says so. If recognition is unavailable, fails twice or the microphone is denied, the app falls back to typed input, Haan/Nahi buttons and a "Play sample" story.
-- **No AI model and no paid API.** Matching is plain code over the scheme data. The app needs no key. `/api/extract` returns 501 ("key not set") and nothing depends on it.
-- **Hosting:** the matching runs in the browser, so the built `dist/` can be served by any static host as well as by the included Express server and Docker setup.
-- **Data:** a hand-checked JSON catalogue with a source link and a check date on every scheme. If an official source changes, the affected scheme is flagged and re-checked; rules we could not confirm are shown as unverified.
-
-## Scheme catalogue
-
-Seven hand-built schemes in `data/schemes.json`: six national ones (e-Shram, PM-SYM, PMSBY, PMJJBY, PM SVANidhi, PM Jan Dhan Yojana) and one Telangana scheme (the Telangana Building and Other Construction Workers Welfare Board registration, for construction workers). The Telangana record comes from the team's research register; it is described only as a registration, with no benefit amounts, because the Board has not published its claim procedure. PM Jan Dhan is also a prerequisite: insurance and pension need a bank account in the user's own name.
-
-Each scheme record carries identity (id, aliases), classification (category, tags, beneficiary groups), geography (central / state / UT / multi-state / district), boolean-field eligibility rules, documents, optional application and structured benefit data, and verification metadata (status, check date, sources).
-
-That catalogue is not comprehensive and is not an official decision. It is the prototype's dataset.
-
-New schemes are added as data. Research files (a scheme object, an array, or `{ "schemes": [...] }`) are validated against the whole catalogue and merged atomically:
+Production build:
 
 ```
-npm run import:catalogue -- research/file.json          # dry run: report only
-npm run import:catalogue -- research/file.json --write  # merge and write
+npm run build && npm run server     # serves dist/ and GET /healthz on :3000
 ```
 
-One invalid scheme rejects the whole batch and leaves the catalogue untouched. A `VERIFIED` status needs a check date, and a lapsed verification loads as `OUTDATED` instead of reading as current. See `docs/ARCHITECTURE.md` for the format.
+### Environment variables
 
-## Research register
+None are required. `.env.example` documents the single optional one:
 
-Schemes are researched before they are imported, and that work has its own register: `data/research/records.json` holds research records, a source register and coverage claims. It is not part of the app bundle and it does not change the seven bundled schemes.
+| Variable | Effect when set | Effect when unset |
+| --- | --- | --- |
+| `LLM_API_KEY` | nothing in the shipped app reads it; `/api/extract` returns `501 not_configured` | identical app |
 
-A record moves through `DISCOVERED`, `CATALOGUED`, `SOURCE_IDENTIFIED`, `OFFICIALLY_VERIFIED`, `ELIGIBILITY_VERIFIED`, `READY_FOR_IMPORT` and `IMPORTED` (with `NEEDS_RESEARCH`, `CONFLICTING`, `OUTDATED`, `CLOSED` for exceptions). Reaching a status never implies eligibility was verified: that needs evidence, and a status change never alters the verification status. Relationships between records (`STATE_IMPLEMENTATION_OF`, `STATE_TOPUP_OF`, `DUPLICATE_RECORD`, ...) are recorded explicitly; nothing merges because two names look alike. An aggregator portal may be a discovery source but cannot serve as eligibility evidence.
-
-```
-npm run research -- validate                       # research rules + catalogue cross-check
-npm run research -- coverage                       # coverage by state, UT, group, category
-npm run research -- gaps                           # what has not been researched
-npm run research -- list --status NEEDS_RESEARCH
-npm run research -- list --conflicts --missing-sources
-npm run research -- show research-eshram
-npm run research -- export --out research-export.json
-```
-
-The first campaign covered Telangana: 23 state records and an evidence audit of the six central schemes ([docs/RESEARCH_TELANGANA.md](docs/RESEARCH_TELANGANA.md)). A discovery expansion then catalogued 59 more programmes from official pages ([docs/RESEARCH_TELANGANA_DISCOVERY.md](docs/RESEARCH_TELANGANA_DISCOVERY.md)), so the register now holds 88 records: 75 Telangana state and 13 central. A verification pass then took 20 of those records to evidence-backed status, 6 of them fully verified ([docs/RESEARCH_VERIFICATION_M9_3.md](docs/RESEARCH_VERIFICATION_M9_3.md)). Only the seven schemes already in `data/schemes.json` (six central plus the one imported Telangana record) are in the eligibility catalogue; every other Telangana record is research, not catalogue data.
-
-Coverage statuses are `COVERED`, `PARTIAL`, `NOT_RESEARCHED`, `NONE_FOUND` and `NEEDS_MORE_RESEARCH`. `NONE_FOUND` records that a search found nothing; it is never proof that no scheme exists, and the report says so. Counts come only from the register. Discovery and research are counted separately: a programme seen once on a listing page is a discovery, not coverage. No state other than Telangana has research yet, and no district has been studied.
-
-## Eligibility engine
-
-`src/core/rules.ts` compiles a scheme's JSON rules into checks once, then evaluates them:
-
-- `age_min`, `age_max`, `income_max_monthly`, `occupation_in`, `urban_only`
-- `not` (a boolean fact must be false), `requires` (a boolean fact must be true)
-- `only_if` (a scheme is inapplicable unless a fact holds, checked first)
-- geography (a state scheme does not apply outside its states)
-
-Missing information is never treated as a pass or a fail. Each result carries one structured `RuleEvaluation` per condition with expected value, actual value, `pass` / `fail` / `unknown`, whether the condition was a prerequisite, and whether the rule set is verified. Statuses: `qualifies`, `needs_prerequisite`, `needs_info`, `does_not_qualify`, `not_needed`, `not_applicable`.
-
-## Verification
-
-Verification is separate from eligibility. Statuses: `VERIFIED`, `PARTIALLY_VERIFIED`, `UNVERIFIED`, `OUTDATED`, `DISCONTINUED`, `UNKNOWN`. `rules_verified` is derived from that status at load time. A scheme whose rules are not fully verified is shown as a possible match to confirm at the office, never as a guarantee. A `DISCONTINUED` scheme is not offered.
+Eligibility never depends on an LLM. The endpoint exists only as a documented
+extension point and is not on any user path.
 
 ## Testing
 
 ```
-npx vitest run src/core src/i18n   # engine, catalogue, geography, search, localization
-npx tsc -b                         # type check
-npm run validate:catalogue -- data/schemes.json
-npm run import:catalogue -- <research.json>   # dry-run an import (add --write to apply)
-npm run bench:catalogue            # optional: registry/match/search timings
+npx tsc -b              # type check
+npm test                # unit + integration
+npx playwright test     # real Chromium, simulated speech APIs
+npm run gate            # type check + unit suite + Docker build
 ```
 
-`npm run gate` (type check + full unit suite + Docker build) is run only when explicitly asked. There are no automated browser or microphone tests; voice behaviour is checked by hand using `docs/MANUAL_TESTS.md`.
+The browser suite covers language → mode → journey in all four languages, asserts
+that type mode never constructs a recognizer or speaks, drives the awkward
+recognition events (interim only, error after usable text, denied permission,
+nothing heard), and checks layout at 320 → 1920 px. A second spec (`e2e/explore.spec.ts`)
+drives the Scheme Explorer: search, every filter, filter + search together, the empty
+state, the detail dialog by mouse and by keyboard, the phone filter panel, and the
+result → catalogue → result round trip.
 
-## Architecture
+**What that does not prove:** that a real microphone recognises a real voice. That is
+a human check, written down in `docs/MANUAL_TESTS.md` and recorded per device in
+`docs/VOICE_FINDINGS.md`. See `docs/TESTING.md` for the four layers and what each
+one can and cannot claim.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the data model, registry, rule evaluation, dependency handling, import validation and data flow.
+## A note on accents, noise and short answers
+
+Recognition quality is the browser's, not ours, and a short answer ("haan") can come
+back with a confidence near zero even when the words are perfect. The app therefore
+never uses a confidence score to reject text:
+
+- open answers accept any non-empty transcript;
+- yes/no and number questions accept a parsed answer and otherwise ask again — they
+  do not tell the person their voice was unclear;
+- text that is on screen is accepted when the person stops, when the browser ends
+  the run, or when a non-fatal error follows it;
+- an empty transcript is the only signal treated as "nothing was heard".
 
 ## Privacy
 
-- The core engine runs in the browser. The user's story, profile and results are not sent to this app's server.
-- Speech recognition and synthesis use the browser's own Web Speech API. On Chrome that is typically a remote vendor service; the About screen says so and does not claim recognition is local.
-- Nothing is persisted: no local storage, no cookies, no analytics, no tracking, no accounts.
-- The server logs only its listening port. `/api/extract` returns 501 while no key is configured and the app works without it.
+- The engine runs in the browser. The story, profile and results are never sent to
+  this app's server.
+- Recognition and speech use the browser's own Web Speech API. On Chrome that is
+  typically a vendor service, so audio may leave the device; the About screen says
+  so rather than claiming recognition is local.
+- Nothing is persisted: no local storage, no cookies, no analytics, no accounts.
 - Source links open in a new tab with `rel="noreferrer"`.
+
+## Project structure
+
+```
+src/
+  core/        pure logic: extractor, dialog reducer, matcher, rules,
+               geography, catalogue validation, research register
+  i18n/        strings.ts (hi/te/hinglish) + english.ts, typed and tested
+  voice/       recognition wrapper, one-shot answer listener, long story session,
+               speech synthesis + voice choice, language/locale table
+  screens/     Language, Mode, Story, Question, Conflict, Results, Sheet, About,
+               Explore (catalogue search, filters, detail dialog)
+  explore/     pure explorer logic: facets from the data, filters, sorting,
+               eligibility buckets, and the in-memory last evaluation
+  components/  Header, Footer, buttons, chips, waveform, error boundary
+  landing/     the English marketing/landing page
+data/          schemes.json (single source of truth) + research register
+server/        Express static server (+ /healthz, /api/extract 501)
+e2e/           Playwright specs
+docs/          architecture, testing, manual tests, voice findings, research
+               (docs/README.md indexes all of it)
+```
 
 ## Known limitations
 
-- Seven schemes only; rules are hand-built and two of them (e-Shram, PM SVANidhi) are explicitly only partially verified.
-- Some `source_url` values are the closest official document the team had, not necessarily the scheme's own page; the catalogue validator warns about non-government domains.
-- District-level schemes can be evaluated from a user-supplied district, but there is no bundled district list, so a district is compared only as text against what a scheme declares. An Indic-script district is treated as unverified rather than guessed.
-- Only one state scheme (Telangana construction workers) is in the catalogue. The state question appears only when a scheme needs it; everyone else is never asked.
-- Telugu translations need native review.
-- Browser support depends on the Web Speech API; typed input and the sample story work without a microphone.
+- **Seven schemes only**, hand-built, not an official decision, and two of them
+  (e-Shram, PM SVANidhi) are only partially verified.
+- **Voice needs Chrome or Edge.** Firefox has no speech recognition; the app says so
+  and type mode works everywhere.
+- **The Talk/Type flow and English have not been re-confirmed on a real microphone**
+  since the rebuild. The automated browser suite simulates recognition; see
+  `docs/VOICE_FINDINGS.md`.
+- **Telugu screen text needs native review.**
+- **One state scheme only** (Telangana); the state question appears only when a
+  scheme actually needs it, and "don't know" is never treated as a rejection.
+- **No district table is bundled**, so a district is compared as text and reported
+  as unverifiable rather than guessed.
+- **The landing page is English-only**; it is the project's presentation page, and
+  the citizen app itself is fully localized.
+
+## Future scope
+
+- Grow the catalogue state by state from the research register
+  (`data/research/records.json`), which already tracks programmes through
+  discovery → source identified → officially verified → ready for import.
+- Close the native Telugu review, then pilot with ~200 vendors and construction
+  workers in Hyderabad (targets, not measured results — there is no pilot data yet).
+- Add a verified district table so district-level schemes can be matched honestly.
+
+## Team
+
+Nikhil Mamilla · Yagna Sri Hasa · Dubasi Mukundh — Team Abhyudaya.
+
+Guidance only, not a government decision, and not an official government service.

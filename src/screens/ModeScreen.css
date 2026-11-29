@@ -1,0 +1,148 @@
+.mode-screen {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-2) var(--page-padding) var(--sp-3);
+}
+
+.mode-content {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.mode-title {
+  color: var(--cream);
+  text-align: center;
+  font-size: var(--fs-h2);
+  margin: 0;
+}
+
+.mode-subtitle {
+  color: var(--cream2);
+  text-align: center;
+  font-size: var(--fs-body);
+  margin: 0;
+}
+
+.mode-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+
+/* Two large, equal, obviously different choices: one action per card. */
+.mode-option {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 104px;
+  padding: var(--sp-2) var(--sp-3);
+  text-align: left;
+  font-family: inherit;
+  color: var(--ink);
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+
+.mode-option:hover,
+.mode-option:focus-visible {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 var(--ink);
+}
+
+.mode-option:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.mode-option--talk {
+  background: var(--mint);
+}
+
+.mode-option--type {
+  background: var(--lavender);
+}
+
+.mode-option-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  color: var(--ink);
+}
+
+.mode-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.mode-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mode-option-title {
+  font-size: var(--fs-h3);
+  line-height: 1.2;
+}
+
+.mode-option-body {
+  font-size: var(--fs-body);
+  line-height: 1.35;
+}
+
+.mode-option-hint {
+  font-size: var(--fs-small);
+  color: var(--ink-soft, rgba(0, 0, 0, 0.68));
+}
+
+/* Short phones: keep both cards on screen without scrolling. */
+@media (max-height: 720px) {
+  .mode-option {
+    min-height: 88px;
+    padding: var(--sp-1) var(--sp-2);
+  }
+  .mode-option-icon {
+    width: 44px;
+    height: 44px;
+  }
+  .mode-option-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .mode-option {
+    gap: var(--sp-1);
+    padding: var(--sp-2);
+  }
+  .mode-option-icon {
+    width: 42px;
+    height: 42px;
+  }
+  .mode-icon {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+@media print {
+  .mode-screen {
+    display: none;
+  }
+}

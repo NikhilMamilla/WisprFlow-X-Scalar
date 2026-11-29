@@ -17,6 +17,12 @@ const NEGATION = phrases([
   'नहीं', 'नही', 'ना', 'मत',
   'లేదు', 'లేరు', 'లేదండి',
 ])
+// English puts the negation further from the noun ("I do not have a bank account"),
+// in an auxiliary that can never be confused with a standalone "no".
+const AUX_NEGATION = phrases([
+  'dont', 'doesnt', 'didnt', 'isnt', 'arent', 'wasnt', 'werent', 'havent', 'hasnt', 'hadnt',
+  'cant', 'cannot', 'without',
+])
 const TAG_BEFORE_NA = phrases(['hai', 'tha', 'है', 'था']) // "hai na?" is a tag question, not a "no"
 const CONJUNCTIONS = phrases(['aur', 'और', 'tatha', 'and', 'మరియు'])
 
@@ -44,6 +50,8 @@ const BOOL_KEYWORDS: Record<BooleanField, Phrase[]> = {
 const RELATIVES = phrases([
   'bhai', 'bhaiya', 'behen', 'bahan', 'pati', 'patni', 'biwi', 'wife', 'husband', 'papa', 'pitaji',
   'father', 'maa', 'mummy', 'mother', 'beta', 'beti', 'sasur',
+  // plurals appear once the apostrophe is stripped ("brother's" -> "brothers")
+  'brother', 'brothers', 'sister', 'sisters', 'son', 'sons', 'daughter', 'daughters', 'uncle', 'aunt',
   'भाई', 'बहन', 'पति', 'पत्नी', 'बीवी', 'पिता', 'पापा', 'मां', 'माता', 'बेटा', 'बेटी', 'ससुर',
   'అన్న', 'అన్నయ్య', 'తమ్ముడు', 'భర్త', 'భార్య', 'నాన్న',
 ])
@@ -55,6 +63,9 @@ const OCCUPATION_KEYWORDS: [Occupation, Phrase[]][] = [
     'thela', 'thele', 'thelewala', 'thela wala', 'rehdi', 'rehri', 'redi', 'rehadi', 'patri', 'patri wala',
     'sabzi wala', 'sabziwala', 'sabji wala', 'sabzi bechta', 'sabzi bechti', 'sabji bechta',
     'phal wala', 'phalwala', 'pheriwala', 'pheri wala', 'hawker', 'vendor', 'street vendor',
+    // English
+    'sell vegetables', 'sell fruit', 'sell flowers', 'vegetable seller', 'fruit seller', 'flower seller',
+    'roadside vendor', 'push cart', 'pushcart', 'tea stall', 'small shop', 'street seller',
     'ठेला', 'ठेले', 'ठेलेवाला', 'रेहड़ी', 'पटरी', 'सब्ज़ी वाला', 'सब्जीवाला', 'सब्ज़ी बेचता', 'सब्ज़ी बेचती',
     'फल वाला', 'फेरीवाला',
     'కూరగాయలు అమ్ము*', 'పండ్లు అమ్ము*',
@@ -62,22 +73,31 @@ const OCCUPATION_KEYWORDS: [Occupation, Phrase[]][] = [
   ['construction_worker', phrases([
     'mason', 'mistri', 'mistry', 'raj mistri', 'rajmistri', 'mazdoor', 'mazdur', 'majdoor', 'majdur',
     'mazdoori', 'majdoori', 'labour', 'labor', 'construction', 'beldar', 'coolie', 'kuli', 'kooli',
+    // English
+    'construction worker', 'construction site', 'building site', 'labourer', 'laborer', 'work in construction',
     'मज़दूर', 'मज़दूरी', 'मिस्त्री', 'राजमिस्त्री', 'कुली', 'बेलदार', 'लेबर',
     'కూలి*', 'కూలీ*', 'మేస్త్రి*',
   ])],
   ['delivery_rider', phrases([
     'delivery', 'delivery boy', 'zomato', 'swiggy', 'zepto', 'blinkit', 'dunzo', 'rider', 'parcel',
+    // English
+    'delivery partner', 'delivery rider', 'food delivery', 'bike rider',
     'डिलीवरी', 'डिलिवरी', 'ज़ोमैटो', 'स्विगी',
     'డెలివరీ*',
   ])],
   ['domestic_worker', phrases([
     'ghar ka kaam', 'gharon mein kaam', 'gharon me kaam', 'gharon ka kaam', 'jhadu', 'jhaadu', 'pocha',
     'pochha', 'bartan', 'safai', 'safaai', 'maid', 'kaamwali', 'kamwali',
+    // English
+    'domestic worker', 'house help', 'housemaid', 'clean houses', 'cleaning houses', 'work in houses',
     'घर का काम', 'घरों में काम', 'घरों का काम', 'झाड़ू', 'पोछा', 'पोंछा', 'बर्तन', 'सफ़ाई', 'कामवाली',
     'పని మనిషి*', 'ఇంటి పని*',
   ])],
   ['other', phrases([
-    'rickshaw', 'riksha', 'rikshaw', 'auto', 'driver', 'रिक्शा', 'ऑटो', 'ड्राइवर', 'ఆటో*', 'డ్రైవర్*',
+    'rickshaw', 'riksha', 'rikshaw', 'auto', 'driver',
+    // English
+    'taxi driver', 'cab driver', 'auto driver', 'security guard', 'factory worker', 'tailor', 'barber',
+    'रिक्शा', 'ऑटो', 'ड्राइवर', 'ఆటో*', 'డ్రైవర్*',
   ])],
 ]
 
@@ -97,9 +117,13 @@ const DISTRICTS: [string, string, Phrase[]][] = DISTRICT_KEYWORDS.map(([d, list]
 // "90 din", "nabbe din", "ninety days", "తొంభై రోజులు"
 const DAY_UNIT = phrases(['din', 'day', 'days', 'दिन', 'రోజు*', 'రోజుల*'])
 
+// "I don't have a bank account" puts the negation one or two words before the
+// window used for Hindi/Telugu negation, so auxiliaries get their own wider check.
+const AUX_NEGATION_SPAN = 3
+
 const CHILD = phrases([
   'bachche', 'bacche', 'bachhe', 'bache', 'bachcha', 'baccha', 'bachchi', 'beta', 'bete', 'beti',
-  'betiyan', 'betiya', 'kids', 'children', 'child',
+  'betiyan', 'betiya', 'kids', 'children', 'child', 'kid', 'son', 'sons', 'daughter', 'daughters',
   'बच्चे', 'बच्चा', 'बच्ची', 'बेटा', 'बेटे', 'बेटी', 'बेटियां',
   'పిల్ల*',
 ])
@@ -146,10 +170,12 @@ function windowAround(norm: string[], hit: Hit, before: number, after: number, s
 }
 
 function negated(norm: string[], hit: Hit, lo: number, hi: number): boolean {
-  return hitsIn(norm, lo, hi, NEGATION).some((n) => {
+  const found = hitsIn(norm, lo, hi, NEGATION).some((n) => {
     if (n.start >= hit.start && n.end <= hit.end) return false
     return !((norm[n.start] === 'na' || norm[n.start] === 'ना') && matchesAt(norm, n.start - 1, TAG_BEFORE_NA))
   })
+  if (found) return true
+  return hitsIn(norm, lo - AUX_NEGATION_SPAN, lo - 1, AUX_NEGATION).length > 0
 }
 
 const CLAUSE_VERB = phrases(['hai', 'hain', 'है', 'हैं', 'ఉన్నారు'])

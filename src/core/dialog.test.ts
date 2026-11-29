@@ -5,6 +5,12 @@ function send(state: DialogState, event: DialogEvent): DialogState {
   return step(state, event).state
 }
 
+// Language -> how do you want to continue -> the story. Every journey starts here.
+function startTalk(): DialogState {
+  const withLanguage = send(initialState(), { type: 'languagePicked', lang: 'hinglish' })
+  return send(withLanguage, { type: 'modePicked', mode: 'talk' })
+}
+
 // Answers every open question with a plausible, uncontroversial value, regardless of
 // which field the reducer happens to pick next. Drives the flow to 'results'.
 function driveToResults(state: DialogState, maxSteps = 20): DialogState {
@@ -24,7 +30,7 @@ function driveToResults(state: DialogState, maxSteps = 20): DialogState {
 
 describe('dialog reducer', () => {
   it('the demo story reaches results, with age read back and locked, within the 4-question cap', () => {
-    let state = send(initialState(), { type: 'languagePicked', lang: 'en-IN' })
+    let state = startTalk()
     expect(state.screen).toBe('story')
 
     state = send(state, {
@@ -44,7 +50,7 @@ describe('dialog reducer', () => {
   })
 
   it('a read-back "no" clears the value and re-asks it as a number follow-up', () => {
-    let state = send(initialState(), { type: 'languagePicked', lang: 'en-IN' })
+    let state = startTalk()
     state = send(state, { type: 'storyDone', transcript: 'main 42 saal ka hoon' })
     expect(state.screen).toBe('readback')
     expect(state.pendingReadback).toBe('age')
@@ -66,13 +72,13 @@ describe('dialog reducer', () => {
   })
 
   it('a locked value is never overwritten by a later extraction', () => {
-    let state = send(initialState(), { type: 'languagePicked', lang: 'en-IN' })
+    let state = startTalk()
     state = send(state, { type: 'storyDone', transcript: 'main 40 saal ka hoon' })
     state = send(state, { type: 'yesNoAnswer', value: 'yes' }) // locks age at 40
 
     state = send(state, { type: 'restart' })
     // restart fully resets; re-do the lock, then prove a second story can't move it
-    state = send(initialState(), { type: 'languagePicked', lang: 'en-IN' })
+    state = startTalk()
     state = send(state, { type: 'storyDone', transcript: 'main 40 saal ka hoon' })
     state = send(state, { type: 'yesNoAnswer', value: 'yes' })
     expect(state.locked).toContain('age')
@@ -82,7 +88,7 @@ describe('dialog reducer', () => {
   })
 
   it('never asks more than 4 follow-up questions, even from a profile with nothing extracted', () => {
-    let state = send(initialState(), { type: 'languagePicked', lang: 'en-IN' })
+    let state = startTalk()
     state = send(state, { type: 'storyDone', transcript: 'pata nahi kya bataun' })
     expect(state.screen).toBe('followup')
 
@@ -92,7 +98,7 @@ describe('dialog reducer', () => {
   })
 
   it('a contradiction in the story goes to the conflict screen, and picking a value locks it', () => {
-    let state = send(initialState(), { type: 'languagePicked', lang: 'en-IN' })
+    let state = startTalk()
     state = send(state, { type: 'storyDone', transcript: 'Meri umar tees saal hai... nahi nahi, paintees saal.' })
     expect(state.screen).toBe('conflict')
     expect(state.conflict).toEqual({ field: 'age', values: [30, 35] })
@@ -105,7 +111,7 @@ describe('dialog reducer', () => {
   })
 
   it('low-confidence recognition re-listens on the same question and counts failures', () => {
-    let state = send(initialState(), { type: 'languagePicked', lang: 'en-IN' })
+    let state = startTalk()
     state = send(state, { type: 'storyDone', transcript: 'pata nahi' }) // -> a followup screen
     expect(state.screen).toBe('followup')
     const field = state.currentFollowup!.field
@@ -124,7 +130,7 @@ describe('dialog reducer', () => {
   })
 
   it('an off-topic answer re-asks once, then the UI can offer Skip', () => {
-    let state = send(initialState(), { type: 'languagePicked', lang: 'en-IN' })
+    let state = startTalk()
     state = send(state, { type: 'storyDone', transcript: 'pata nahi' })
     expect(state.screen).toBe('followup')
     const field = state.currentFollowup!.field

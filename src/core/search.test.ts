@@ -79,4 +79,40 @@ describe('scheme search', () => {
     expect(searchSchemes(bigIndex, 'alias 42')[0].id).toBe('scheme_42')
     expect(searchSchemes(bigIndex, 'insurance', { limit: 5 })).toHaveLength(5)
   })
+
+  it('understands a phrase, not just one word', () => {
+    expect(ids('street vendor loan')).toEqual(['svanidhi'])
+    expect(ids('pension for elderly')[0]).toBe('pmsym')
+    expect(ids('jan dhan bank account')[0]).toBe('pmjdy')
+  })
+
+  it('ignores filler words that would match everything', () => {
+    expect(ids('the schemes')).toEqual([])
+    expect(ids('for the')).toEqual([])
+    expect(ids('no such scheme')).toEqual([])
+  })
+
+  it('maps everyday words onto the catalogue\u2019s own words', () => {
+    expect(ids('thela')).toEqual(['svanidhi'])
+    expect(ids('bima')).toContain('pmsby')
+    expect(ids('khata')).toContain('pmjdy')
+    expect(ids('mistri')).toContain('telangana-bocwwb')
+  })
+
+  it('returns nothing rather than a wrong scheme for a topic we do not cover', () => {
+    expect(ids('farmer assistance')).toEqual([])
+    expect(ids('student scholarship')).toEqual([])
+    expect(ids('housing for women')).toEqual([])
+  })
+
+  it('ranks a scheme whose name matches above one that only mentions the word', () => {
+    const ordered = ids('pension')
+    expect(ordered[0]).toBe('pmsym')
+    expect(ordered).toContain('pmjdy')
+  })
+
+  it('still searches two-letter and non-Latin queries', () => {
+    expect(ids('TS')).toEqual(['telangana-bocwwb'])
+    expect(ids('పెన్షన్')).toContain('pmsym')
+  })
 })

@@ -1,290 +1,342 @@
 import { test, expect, type Page } from '@playwright/test'
+import { SAMPLE_STORY } from '../src/voice/languages'
 
-const BASE_URL = 'http://localhost:5173'
+// Real-browser tests for the citizen flow. The two Web Speech APIs are replaced
+// with deterministic fakes injected before the app loads, so every recognition
+// event shape (interim only, final, error after text, empty, denied) can be
+// driven exactly. This is NOT a real-microphone test; see docs/MANUAL_TESTS.md
+// for the human checklist that covers the actual device.
+const SPEECH_MOCK = () => {
+  const voices = [
+    { name: 'Google हिन्दी Female', lang: 'hi-IN', localService: true, default: false, voiceURI: 'hi' },
+    { name: 'Google తెలుగు Female', lang: 'te-IN', localService: true, default: false, voiceURI: 'te' },
+    { name: 'Google UK English Female', lang: 'en-IN', localService: true, default: false, voiceURI: 'en' },
+  ]
+  const w = window as unknown as Record<string, unknown>
+  w.__spoken = []
+  w.__recs = []
 
-test.describe('Haq Bolo E2E Tests', () => {
-  test.beforeEach(async ({ page }) => {
-    // Navigate to app before each test
-    await page.goto(BASE_URL)
-  })
+  const synth = {
+    speaking: false,
+    pending: false,
+    paused: false,
+    getVoices: () => voices,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    cancel: () => {},
+    pause: () => {},
+    resume: () => {},
+    speak: (utterance: { text: string; onend?: () => void }) => {
+      ;(w.__spoken as string[]).push(utterance.text)
+      // Answer immediately: the flow waits for the question to finish speaking.
+      setTimeout(() => utterance.onend?.(), 0)
+    },
+  }
+  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
 
-  test('Landing page loads correctly', async ({ page }) => {
-    // Check page title
-    await expect(page).toHaveTitle(/Haq Bolo/)
-    
-    // Check main heading
-    await expect(page.locator('h1')).toContainText(/Speak your rights/i)
-    
-    // Check CTA button exists
-    const ctaButton = page.locator('button, a').filter({ hasText: /Find schemes|Start/i }).first()
-    await expect(ctaButton).toBeVisible()
-    
-    // Take screenshot
-    await page.screenshot({ path: 'e2e/screenshots/01-landing.png', fullPage: true })
-  })
-
-  test('Navigation to flow works', async ({ page }) => {
-    // Click the main CTA to start the flow
-    const startButton = page.locator('a[href="/start"], button').filter({ hasText: /Find schemes|Start/i }).first()
-    await startButton.click()
-    
-    // Should navigate to language selection or story screen
-    await expect(page.url()).toContain('/start')
-    
-    // Take screenshot
-    await page.screenshot({ path: 'e2e/screenshots/02-start-screen.png' })
-  })
-
-  test('Language selection screen', async ({ page }) => {
-    await page.goto(`${BASE_URL}/start`)
-    
-    // Check for language options
-    const hindiOption = page.locator('button').filter({ hasText: /Hindi|हिन्दी/i })
-    const teluguOption = page.locator('button').filter({ hasText: /Telugu|తెలుగు/i })
-    const hinglishOption = page.locator('button').filter({ hasText: /Hinglish/i })
-    
-    // At least one language option should be visible
-    const languageButtons = await page.locator('button').filter({ hasText: /Hindi|Telugu|Hinglish/i }).count()
-    expect(languageButtons).toBeGreaterThan(0)
-    
-    await page.screenshot({ path: 'e2e/screenshots/03-language-select.png' })
-  })
-
-  test('Complete flow with text input - normal case', async ({ page }) => {
-    await page.goto(`${BASE_URL}/start`)
-    
-    // Select Hindi
-    const hindiButton = page.locator('button').filter({ hasText: /Hindi|हिन्दी/i }).first()
-    if (await hindiButton.isVisible()) {
-      await hindiButton.click()
-      await page.waitForTimeout(500)
+  class FakeRecognition {
+    lang = ''
+    interimResults = true
+    continuous = false
+    onresult: ((event: unknown) => void) | null = null
+    onerror: ((event: unknown) => void) | null = null
+    onstart: (() => void) | null = null
+    onend: (() => void) | null = null
+    constructor() {
+      ;(w.__recs as unknown[]).push(this)
     }
-    
-    // Look for text input or sample story button
-    const textInput = page.locator('textarea, input[type="text"]').first()
-    const sampleButton = page.locator('button').filter({ hasText: /sample|example/i }).first()
-    
-    if (await textInput.isVisible()) {
-      // Enter a sample story
-      await textInput.fill('Main 32 saal ka thela wala hoon. Meri monthly income 12000 rupaye hai. Mere paas bank account hai.')
-      await page.locator('button').filter({ hasText: /submit|next|continue/i }).first().click()
-    } else if (await sampleButton.isVisible()) {
-      // Use sample story
-      await sampleButton.click()
+    start() {
+      this.onstart?.()
     }
-    
-    await page.waitForTimeout(1000)
-    await page.screenshot({ path: 'e2e/screenshots/04-after-story.png' })
-    
-    // Should show some results or questions
-    const hasResults = await page.locator('.result, .scheme-card, [class*="result"]').count() > 0
-    const hasQuestions = await page.locator('.question, [class*="question"]').count() > 0
-    
-    expect(hasResults || hasQuestions).toBeTruthy()
-  })
-
-  test('Follow-up question handling', async ({ page }) => {
-    await page.goto(`${BASE_URL}/start`)
-    
-    // Navigate through to get to questions
-    await page.locator('button').filter({ hasText: /Hindi|हिन्दी/i }).first().click().catch(() => {})
-    await page.waitForTimeout(500)
-    
-    // Try to trigger a question flow
-    const textarea = page.locator('textarea').first()
-    if (await textarea.isVisible()) {
-      await textarea.fill('Main kaam karta hoon')
-      await page.keyboard.press('Enter')
-      await page.waitForTimeout(1000)
+    stop() {
+      this.onend?.()
     }
-    
-    // Check for question screen
-    const questionText = page.locator('.question-text, [class*="question"]').first()
-    if (await questionText.isVisible()) {
-      await page.screenshot({ path: 'e2e/screenshots/05-question.png' })
-      
-      // Try answering
-      const answerButton = page.locator('button').filter({ hasText: /yes|no|haan|nahi/i }).first()
-      if (await answerButton.isVisible()) {
-        await answerButton.click()
-        await page.waitForTimeout(500)
-        await page.screenshot({ path: 'e2e/screenshots/06-after-answer.png' })
-      }
-    }
+    abort() {}
+  }
+  w.SpeechRecognition = FakeRecognition
+  w.webkitSpeechRecognition = FakeRecognition
+
+  // Feed a result to the newest recognizer, exactly as the browser would.
+  w.__say = (transcript: string, isFinal: boolean) => {
+    const recs = w.__recs as FakeRecognition[]
+    const rec = recs[recs.length - 1]
+    if (!rec?.onresult) return false
+    const alternative = { transcript, confidence: 0.31 }
+    const result = { 0: alternative, length: 1, isFinal }
+    rec.onresult({ results: { 0: result, length: 1 }, resultIndex: 0 })
+    return true
+  }
+  w.__error = (code: string) => {
+    const recs = w.__recs as FakeRecognition[]
+    recs[recs.length - 1]?.onerror?.({ error: code })
+  }
+  w.__end = () => {
+    const recs = w.__recs as FakeRecognition[]
+    recs[recs.length - 1]?.onend?.()
+  }
+}
+
+const recCount = (page: Page) => page.evaluate(() => ((window as any).__recs as unknown[]).length)
+const spoken = (page: Page) => page.evaluate(() => (window as any).__spoken as string[])
+const say = (page: Page, text: string, isFinal: boolean) =>
+  page.evaluate(([t, f]) => (window as any).__say(t, f), [text, isFinal] as const)
+const fireError = (page: Page, code: string) => page.evaluate((c) => (window as any).__error(c), code)
+const fireEnd = (page: Page) => page.evaluate(() => (window as any).__end())
+
+const LANG = {
+  hi: { name: 'हिन्दी', option: 'हिन्दी' },
+  te: { name: 'తెలుగు', option: 'తెలుగు' },
+  hinglish: { name: 'Hinglish', option: 'Hinglish' },
+  en: { name: 'English', option: 'English' },
+} as const
+
+type LangKey = keyof typeof LANG
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(SPEECH_MOCK)
+  await page.goto('/start')
+})
+
+// Answers whatever question is on screen, in the language being displayed.
+async function answerCurrentQuestion(page: Page, numberIndex: { n: number }) {
+  if (await page.locator('#number-answer').isVisible()) {
+    numberIndex.n += 1
+    await page.locator('#number-answer').fill(numberIndex.n === 1 ? '32' : '8000')
+    await page.locator('.number-input-row .app-btn').click()
+    return
+  }
+  if (await page.locator('#text-answer').isVisible()) {
+    // A place answer: the state name works for a state question, and any place
+    // text is accepted for a district question.
+    await page.locator('#text-answer').fill('Telangana')
+    await page.locator('.open-input-row .app-btn').click()
+    return
+  }
+  if (await page.locator('.yes-button').isVisible()) {
+    await page.locator('.yes-button').click()
+    return
+  }
+  throw new Error('no answer control on screen')
+}
+
+async function finishJourney(page: Page) {
+  const numberIndex = { n: 0 }
+  for (let i = 0; i < 25; i++) {
+    if (await page.locator('.results-title').isVisible().catch(() => false)) return
+    await answerCurrentQuestion(page, numberIndex)
+  }
+  await expect(page.locator('.results-title')).toBeVisible()
+}
+
+async function enterTypeMode(page: Page, lang: LangKey) {
+  await page.locator('.language-button', { hasText: LANG[lang].option }).click()
+  await expect(page.locator('.mode-title')).toBeVisible()
+  await page.locator('.mode-option--type').click()
+  await expect(page.locator('.story-title')).toBeVisible()
+}
+
+test.describe('mode separation', () => {
+  test('language selection alone never speaks or listens', async ({ page }) => {
+    await expect(page.locator('.language-button')).toHaveCount(4)
+    expect(await recCount(page)).toBe(0)
+    await page.locator('.language-button', { hasText: 'English' }).click()
+    await expect(page.locator('.mode-title')).toHaveText('How would you like to continue?')
+    expect(await recCount(page)).toBe(0)
+    expect(await spoken(page)).toEqual([])
   })
 
-  test('Results screen shows schemes', async ({ page }) => {
-    // Try to navigate directly to results with a profile
-    await page.goto(`${BASE_URL}/start`)
-    
-    await page.locator('button').filter({ hasText: /Hindi/i }).first().click().catch(() => {})
-    await page.waitForTimeout(500)
-    
-    // Use sample story if available
-    const sampleButton = page.locator('button').filter({ hasText: /sample|play/i }).first()
-    if (await sampleButton.isVisible()) {
-      await sampleButton.click()
-      await page.waitForTimeout(2000)
-      
-      // Should eventually show results
-      await page.screenshot({ path: 'e2e/screenshots/07-results.png', fullPage: true })
-      
-      // Check for scheme cards or result elements
-      const results = await page.locator('[class*="result"], [class*="scheme"], .card').count()
-      expect(results).toBeGreaterThan(0)
-    }
+  test('type mode never constructs a recognizer and never speaks', async ({ page }) => {
+    await enterTypeMode(page, 'en')
+    await expect(page.locator('.story-mic')).toHaveCount(0)
+    await page.locator('#story-text').fill(SAMPLE_STORY.en)
+    await page.locator('.fallback-buttons .app-btn--primary').click()
+    await finishJourney(page)
+    expect(await recCount(page)).toBe(0)
+    expect(await spoken(page)).toEqual([])
+    await expect(page.locator('.mode-option')).toHaveCount(0)
   })
 
-  test('Mobile viewport - 375px', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 667 })
-    await page.goto(BASE_URL)
-    
-    // Check if mobile navigation works
-    await expect(page.locator('h1')).toBeVisible()
-    await page.screenshot({ path: 'e2e/screenshots/08-mobile-375.png', fullPage: true })
-    
-    // Check for overflow
-    const body = await page.locator('body').boundingBox()
-    expect(body?.width).toBeLessThanOrEqual(375)
+  test('talk mode speaks the question first and only then listens', async ({ page }) => {
+    await page.locator('.language-button', { hasText: 'English' }).click()
+    await page.locator('.mode-option--talk').click()
+    await expect(page.locator('.story-mic')).toBeVisible()
+    await expect.poll(() => recCount(page)).toBeGreaterThan(0)
+    const said = await spoken(page)
+    expect(said[0]).toContain('Welcome to Haq Bolo')
+    // The mic opens by itself, and the button says it is listening.
+    await expect(page.locator('.story-mic')).toHaveAttribute('aria-pressed', 'true')
   })
+})
 
-  test('Tablet viewport - 768px', async ({ page }) => {
-    await page.setViewportSize({ width: 768, height: 1024 })
-    await page.goto(BASE_URL)
-    
-    await expect(page.locator('h1')).toBeVisible()
-    await page.screenshot({ path: 'e2e/screenshots/09-tablet-768.png', fullPage: true })
-  })
+test.describe('type mode journey, all four languages', () => {
+  for (const lang of ['hi', 'te', 'hinglish', 'en'] as LangKey[]) {
+    test(`${LANG[lang].name}: story -> questions -> results -> sheet`, async ({ page }) => {
+      await enterTypeMode(page, lang)
+      await page.locator('#story-text').fill(SAMPLE_STORY[lang])
+      await page.locator('.fallback-buttons .app-btn--primary').click()
+      await finishJourney(page)
 
-  test('Desktop viewport - 1920px', async ({ page }) => {
-    await page.setViewportSize({ width: 1920, height: 1080 })
-    await page.goto(BASE_URL)
-    
-    await expect(page.locator('h1')).toBeVisible()
-    await page.screenshot({ path: 'e2e/screenshots/10-desktop-1920.png', fullPage: true })
-  })
+      // The result screen is in the selected language and shows the source line.
+      const resultsText = await page.locator('.results-screen').innerText()
+      expect(resultsText.length).toBeGreaterThan(40)
+      if (lang === 'en') expect(resultsText).toMatch(/[A-Za-z]/)
+      if (lang === 'hi') expect(resultsText).toMatch(/[\u0900-\u097F]/)
+      if (lang === 'te') expect(resultsText).toMatch(/[\u0C00-\u0C7F]/)
 
-  test('Console errors check', async ({ page }) => {
-    const consoleErrors: string[] = []
-    
-    page.on('console', msg => {
-      if (msg.type() === 'error') {
-        consoleErrors.push(msg.text())
-      }
+      await page.locator('.results-actions .app-btn--primary').click()
+      await expect(page.locator('.sheet-page')).toBeVisible()
+      expect(await recCount(page)).toBe(0)
     })
-    
-    await page.goto(BASE_URL)
-    await page.waitForTimeout(2000)
-    
-    // Navigate through app
-    await page.locator('a[href="/start"]').first().click().catch(() => {})
-    await page.waitForTimeout(1000)
-    
-    // Should have no critical errors
-    const criticalErrors = consoleErrors.filter(e => 
-      !e.includes('favicon') && 
-      !e.includes('source map') &&
-      !e.includes('DevTools')
-    )
-    
-    if (criticalErrors.length > 0) {
-      console.log('Console errors found:', criticalErrors)
-    }
-    
-    expect(criticalErrors.length).toBeLessThan(3) // Allow minor warnings
+  }
+
+  test('a typed journey keeps the profile and restarts cleanly', async ({ page }) => {
+    await enterTypeMode(page, 'en')
+    await page.locator('#story-text').fill(SAMPLE_STORY.en)
+    await page.locator('.fallback-buttons .app-btn--primary').click()
+    await expect(page.locator('.chip').first()).toBeVisible()
+    await finishJourney(page)
+    await page.locator('.results-actions .app-btn--primary').click()
+    await page.locator('.sheet-actions .app-btn--secondary').click() // back to the start
+    await expect(page.locator('.language-button')).toHaveCount(4)
+    await expect(page.locator('.mode-title')).toHaveCount(0)
+  })
+})
+
+// Answer the question that is actually on screen, as speech, with the right shape.
+async function answerByVoice(page: Page, isFinal: boolean) {
+  if (await page.locator('#number-answer').isVisible()) return say(page, '32', isFinal)
+  if (await page.locator('.yes-button').isVisible()) return say(page, 'yes', isFinal)
+  return say(page, 'Hyderabad', isFinal)
+}
+
+async function startTalk(page: Page) {
+  await page.locator('.language-button', { hasText: 'English' }).click()
+  await page.locator('.mode-option--talk').click()
+  // The welcome is spoken and the mic opens on its own.
+  await expect.poll(() => recCount(page)).toBeGreaterThan(0)
+  await expect(page.locator('.story-mic')).toHaveAttribute('aria-pressed', 'true')
+}
+
+test.describe('talk mode voice reliability', () => {
+  test('a final story transcript is accepted and read back', async ({ page }) => {
+    await startTalk(page)
+    await say(page, SAMPLE_STORY.en, true)
+    await page.locator('.story-mic').click() // stop: submit what was heard
+    await expect(page.locator('.chip').first()).toBeVisible()
   })
 
-  test('Network requests check', async ({ page }) => {
-    const failedRequests: string[] = []
-    
-    page.on('requestfailed', request => {
-      failedRequests.push(`${request.url()} - ${request.failure()?.errorText}`)
+  test('an interim-only answer is still accepted (this used to be thrown away)', async ({ page }) => {
+    await startTalk(page)
+    await say(page, SAMPLE_STORY.en, true)
+    await page.locator('.story-mic').click()
+    await expect(page.locator('.question-text')).toBeVisible()
+    const before = await page.locator('.question-text').innerText()
+
+    // A perfectly usable answer that the engine never marks final.
+    await expect.poll(() => recCount(page)).toBeGreaterThan(1)
+    await answerByVoice(page, false)
+    await fireEnd(page)
+    await expect(page.locator('.question-text')).not.toHaveText(before)
+  })
+
+  test('a recognition error after usable text does not discard the answer', async ({ page }) => {
+    await startTalk(page)
+    await say(page, SAMPLE_STORY.en, true)
+    await page.locator('.story-mic').click()
+    await expect.poll(() => recCount(page)).toBeGreaterThan(1)
+    const before = await page.locator('.question-text').innerText()
+    await answerByVoice(page, false)
+    await fireError(page, 'no-speech')
+    await fireEnd(page)
+    await expect(page.locator('.question-text')).not.toHaveText(before)
+  })
+
+  test('nothing heard on a question shows a plain message, not an error code', async ({ page }) => {
+    await startTalk(page)
+    await say(page, SAMPLE_STORY.en, true)
+    await page.locator('.story-mic').click() // stop: submit the story
+    await expect(page.locator('.question-text')).toBeVisible()
+    await expect.poll(() => recCount(page)).toBeGreaterThan(1)
+
+    await fireError(page, 'no-speech')
+    await fireEnd(page)
+    await expect(page.locator('.question-notice')).toContainText('could not hear anything')
+    const pageText = await page.locator('.question-screen').innerText()
+    expect(pageText).not.toContain('no-speech')
+  })
+
+  test('a denied microphone is explained and typing still works', async ({ page }) => {
+    await startTalk(page)
+    await fireError(page, 'not-allowed')
+    await fireEnd(page)
+    await expect(page.locator('.mic-message')).toContainText('Microphone permission')
+    await page.locator('#story-text').fill(SAMPLE_STORY.en)
+    await page.locator('.fallback-buttons .app-btn--primary').click()
+    await expect(page.locator('.chip').first()).toBeVisible()
+  })
+
+  test('the question can be re-asked by voice, and stopped while listening', async ({ page }) => {
+    await startTalk(page)
+    await say(page, SAMPLE_STORY.en, true)
+    await page.locator('.story-mic').click()
+    const retry = page.locator('.question-actions .app-btn')
+    await expect(retry).toBeVisible()
+    const before = await page.locator('.question-text').innerText()
+    await retry.click() // speak again
+    await answerByVoice(page, false)
+    await page.locator('.question-actions .app-btn').click() // stop: accept what is on screen
+    await expect(page.locator('.question-text')).not.toHaveText(before)
+  })
+})
+
+test.describe('layout at every required width', () => {
+  for (const width of [320, 375, 430, 768, 1024, 1440, 1920]) {
+    test(`no horizontal overflow at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('/start')
+      const overflow = async () =>
+        page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect(await overflow()).toBeLessThanOrEqual(1)
+
+      await page.locator('.language-button', { hasText: 'English' }).click()
+      await expect(page.locator('.mode-title')).toBeVisible()
+      expect(await overflow()).toBeLessThanOrEqual(1)
+
+      await page.locator('.mode-option--type').click()
+      await expect(page.locator('.story-title')).toBeVisible()
+      expect(await overflow()).toBeLessThanOrEqual(1)
     })
-    
-    await page.goto(BASE_URL)
-    await page.waitForLoadState('networkidle')
-    
-    // Check for failed critical requests (ignore favicon, analytics, etc)
-    const criticalFailures = failedRequests.filter(r => 
-      r.includes('.js') || r.includes('.css') || r.includes('/api/')
-    )
-    
-    if (criticalFailures.length > 0) {
-      console.log('Failed requests:', criticalFailures)
-    }
-    
-    expect(criticalFailures.length).toBe(0)
-  })
+  }
 
-  test('Back button navigation', async ({ page }) => {
-    await page.goto(`${BASE_URL}/start`)
-    await page.waitForTimeout(500)
-    
-    // Look for back button
-    const backButton = page.locator('button').filter({ hasText: /back|←/i }).first()
-    
-    if (await backButton.isVisible()) {
-      const currentUrl = page.url()
-      await backButton.click()
-      await page.waitForTimeout(500)
-      
-      // URL should change or screen should change
-      const newUrl = page.url()
-      // Back button worked if URL changed or we're on a different screen
-      await page.screenshot({ path: 'e2e/screenshots/11-after-back.png' })
+  test('every mode card is a large enough tap target on a small phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.locator('.language-button', { hasText: 'English' }).click()
+    for (const card of await page.locator('.mode-option').all()) {
+      const box = await card.boundingBox()
+      expect(box!.height).toBeGreaterThanOrEqual(44)
+      expect(box!.width).toBeGreaterThanOrEqual(240)
     }
   })
+})
 
-  test('About page navigation', async ({ page }) => {
-    await page.goto(BASE_URL)
-    
-    // Look for About link
-    const aboutLink = page.locator('a, button').filter({ hasText: /about/i }).first()
-    
-    if (await aboutLink.isVisible()) {
-      await aboutLink.click()
-      await page.waitForTimeout(500)
-      
-      // Should show about content
-      await page.screenshot({ path: 'e2e/screenshots/12-about.png' })
-      
-      const aboutContent = await page.locator('body').textContent()
-      expect(aboutContent).toContain('') // Any content means it loaded
-    }
+test.describe('about and honesty', () => {
+  test('the About screen states the real coverage', async ({ page }) => {
+    await page.locator('.language-button', { hasText: 'English' }).click()
+    await page.locator('.mode-option--type').click()
+    await page.locator('.about-link').click()
+    const about = page.locator('.about-screen')
+    await expect(about).toContainText('only 7 schemes')
+    await expect(about).toContainText('not a government decision')
+    await page.locator('.about-screen .app-btn').click()
+    await expect(page.locator('.story-title')).toBeVisible()
   })
 
-  test('Edge case - empty input', async ({ page }) => {
-    await page.goto(`${BASE_URL}/start`)
-    
-    await page.locator('button').filter({ hasText: /Hindi/i }).first().click().catch(() => {})
-    await page.waitForTimeout(500)
-    
-    const textarea = page.locator('textarea').first()
-    if (await textarea.isVisible()) {
-      // Try submitting empty
-      await textarea.fill('')
-      await page.keyboard.press('Enter')
-      await page.waitForTimeout(500)
-      
-      // Should handle gracefully (error message or stay on screen)
-      await page.screenshot({ path: 'e2e/screenshots/13-empty-input.png' })
-    }
-  })
-
-  test('Edge case - invalid/random text', async ({ page }) => {
-    await page.goto(`${BASE_URL}/start`)
-    
-    await page.locator('button').filter({ hasText: /Hindi/i }).first().click().catch(() => {})
-    await page.waitForTimeout(500)
-    
-    const textarea = page.locator('textarea').first()
-    if (await textarea.isVisible()) {
-      await textarea.fill('asdfghjkl qwertyuiop zxcvbnm')
-      await page.keyboard.press('Enter')
-      await page.waitForTimeout(1000)
-      
-      // Should handle gracefully
-      await page.screenshot({ path: 'e2e/screenshots/14-random-text.png' })
-    }
+  test('English results explain why a rule failed', async ({ page }) => {
+    await enterTypeMode(page, 'en')
+    await page.locator('#story-text').fill('I am a construction worker, I am 16 years old.')
+    await page.locator('.fallback-buttons .app-btn--primary').click()
+    await finishJourney(page)
+    // The not-eligible group is collapsed but present with a countable toggle.
+    await expect(page.locator('.result-collapsed > summary')).toBeVisible()
   })
 })

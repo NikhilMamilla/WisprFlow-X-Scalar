@@ -8,8 +8,15 @@ import { SCHEMES } from './schemes'
 import type { Scheme } from './scheme'
 import { emptyProfile, PROFILE_FIELDS, type Profile, type ProfileField } from './types'
 
-export type Screen = 'language' | 'story' | 'readback' | 'followup' | 'conflict' | 'results' | 'sheet'
-export type LanguageCode = 'hi-IN' | 'te-IN' | 'en-IN'
+export type Screen = 'language' | 'mode' | 'story' | 'readback' | 'followup' | 'conflict' | 'results' | 'sheet'
+// A picked language is also the UI language, the recognition locale and the
+// speech-output locale. 'hinglish' is Roman Hindi: it is recognised as hi-IN and
+// spoken with a Hindi voice when one exists, but its own code keeps it separate
+// from English.
+export type LanguageCode = 'hi' | 'te' | 'hinglish' | 'en'
+// Chosen once, right after the language. Talk mode speaks and listens; type mode
+// never touches the microphone at all.
+export type InteractionMode = 'talk' | 'type'
 export type ListenMode = 'story' | 'yesno' | 'number' | 'open'
 
 export const LOW_CONFIDENCE_LIMIT = 2 // after this many, the UI makes manual controls primary
@@ -18,6 +25,7 @@ export const OFF_TOPIC_LIMIT = 1 // after this many, the UI offers a Skip button
 export interface DialogState {
   screen: Screen
   lang: LanguageCode | null
+  mode: InteractionMode | null
   profile: Profile
   locked: ProfileField[] // confirmed at read-back: never overwritten by a later extraction
   asked: ProfileField[] // follow-up fields already asked (at most MAX_FOLLOWUPS)
@@ -26,6 +34,7 @@ export interface DialogState {
   conflict: Conflict | null // two different values for one field in a single utterance
   lowConfidenceFailures: number // empty/low-confidence recognition on the current question
   offTopicFailures: number // recognised fine, but didn't answer the current question
+  notice: string | null // a string key to show above the current question (e.g. unknown place)
   results: MatchResult[]
 }
 
@@ -36,14 +45,15 @@ export type Effect =
 
 export type DialogEvent =
   | { type: 'languagePicked'; lang: LanguageCode }
+  | { type: 'modePicked'; mode: InteractionMode }
   | { type: 'storyDone'; transcript: string }
   | { type: 'yesNoAnswer'; value: 'yes' | 'no' }
   | { type: 'numberAnswer'; value: number }
   | { type: 'textAnswer'; text: string }
   | { type: 'conflictResolved'; value: string | number | boolean }
   | { type: 'locationCorrection' } // "change my state/district": clear it and ask again
-  | { type: 'recognitionFailed' } // empty transcript or confidence below 0.6
-  | { type: 'offTopicAnswer' } // recognised, but didn't fit the question asked
+  | { type: 'recognitionFailed' } // nothing usable was heard on the current question
+  | { type: 'offTopicAnswer' } // recognised fine, but didn't fit the question asked
   | { type: 'skip' }
   | { type: 'restart' }
 
@@ -56,6 +66,7 @@ export function initialState(): DialogState {
   return {
     screen: 'language',
     lang: null,
+    mode: null,
     profile: emptyProfile(),
     locked: [],
     asked: [],
@@ -64,6 +75,7 @@ export function initialState(): DialogState {
     conflict: null,
     lowConfidenceFailures: 0,
     offTopicFailures: 0,
+    notice: null,
     results: [],
   }
 }
@@ -107,12 +119,32 @@ function conflictKeyFor(field: ProfileField): string {
 function toConflict(state: DialogState, conflict: Conflict): StepResult {
   return {
     state: { ...state, screen: 'conflict', conflict, currentFollowup: null, pendingReadback: null },
-    effects: [
-      { type: 'speak', key: conflictKeyFor(conflict.field), params: { a: conflict.values[0], b: conflict.values[1] } },
-      { type: 'listen', mode: 'open' },
-      { type: 'show', screen: 'conflict' },
-    ],
+    effects: voiceOrText(state.mode, 'conflict', {
+      speak: { type: 'speak', key: conflictKeyFor(conflict.field), params: { a: conflict.values[0], b: conflict.values[1] } },
+      listen: { type: 'listen', mode: 'open' },
+    }),
   }
+}
+
+// Re-ask the current question. Talk mode speaks it again and reopens the mic;
+// type mode only shows the notice (the reducer's own notice field feeds the screen).
+function retryEffects(state: DialogState): Effect[] {
+  if (state.mode !== 'talk') return []
+  return [
+    { type: 'speak', key: 'location_unknown' },
+    { type: 'listen', mode: 'open' },
+  ]
+}
+
+// Type mode is silent by construction: the reducer never emits a speak or listen
+// effect for it, so no screen can start the microphone even by accident.
+function voiceOrText(
+  mode: InteractionMode | null,
+  screen: Screen,
+  voice: { speak: Effect; listen: Effect },
+): Effect[] {
+  if (mode !== 'talk') return [{ type: 'show', screen }]
+  return [voice.speak, voice.listen, { type: 'show', screen }]
 }
 
 function toReadback(state: DialogState, field: ProfileField): StepResult {
@@ -121,18 +153,20 @@ function toReadback(state: DialogState, field: ProfileField): StepResult {
   const params: Record<string, string | number | boolean> = { value: state.profile[field] as number }
   return {
     state: { ...state, screen: 'readback', pendingReadback: field, currentFollowup: null },
-    effects: [{ type: 'speak', key, params }, { type: 'listen', mode: 'yesno' }, { type: 'show', screen: 'readback' }],
+    effects: voiceOrText(state.mode, 'readback', {
+      speak: { type: 'speak', key, params },
+      listen: { type: 'listen', mode: 'yesno' },
+    }),
   }
 }
 
 function toFollowup(state: DialogState, followup: FollowUp): StepResult {
   return {
     state: { ...state, screen: 'followup', currentFollowup: followup, pendingReadback: null },
-    effects: [
-      { type: 'speak', key: speakKeyFor(followup) },
-      { type: 'listen', mode: listenModeFor(followup) },
-      { type: 'show', screen: 'followup' },
-    ],
+    effects: voiceOrText(state.mode, 'followup', {
+      speak: { type: 'speak', key: speakKeyFor(followup) },
+      listen: { type: 'listen', mode: listenModeFor(followup) },
+    }),
   }
 }
 
@@ -140,7 +174,7 @@ function toFollowup(state: DialogState, followup: FollowUp): StepResult {
 // (one at a time), then the next follow-up, then results. A new question starts with
 // a clean slate of failures.
 function advance(stateIn: DialogState, schemes: Scheme[] = SCHEMES): StepResult {
-  const state: DialogState = { ...stateIn, lowConfidenceFailures: 0, offTopicFailures: 0 }
+  const state: DialogState = { ...stateIn, lowConfidenceFailures: 0, offTopicFailures: 0, notice: null }
   for (const field of READ_BACK_FIELDS) {
     if (state.profile[field] !== null && !state.locked.includes(field)) return toReadback(state, field)
   }
@@ -149,7 +183,11 @@ function advance(stateIn: DialogState, schemes: Scheme[] = SCHEMES): StepResult 
   if (followup) return toFollowup(state, followup)
   return {
     state: { ...state, screen: 'results', currentFollowup: null, pendingReadback: null, results },
-    effects: [{ type: 'speak', key: 'results_summary' }, { type: 'show', screen: 'results' }],
+    // Results are read aloud in talk mode; type mode is silent throughout.
+    effects:
+      state.mode === 'talk'
+        ? [{ type: 'speak', key: 'results_summary' }, { type: 'show', screen: 'results' }]
+        : [{ type: 'show', screen: 'results' }],
   }
 }
 
@@ -159,13 +197,24 @@ export function step(state: DialogState, event: DialogEvent, schemes: Scheme[] =
   const go = (next: DialogState) => advance(next, schemes)
   switch (event.type) {
     case 'languagePicked':
+      // Nothing is spoken or listened to yet: the person must choose how they
+      // want to continue first. This is the screen that used to be skipped.
       return {
-        state: { ...state, screen: 'story', lang: event.lang },
-        effects: [
-          { type: 'speak', key: 'welcome' },
-          { type: 'listen', mode: 'story' },
-          { type: 'show', screen: 'story' },
-        ],
+        state: { ...state, screen: 'mode', lang: event.lang, mode: null },
+        effects: [{ type: 'show', screen: 'mode' }],
+      }
+
+    case 'modePicked':
+      return {
+        state: { ...state, screen: 'story', mode: event.mode },
+        effects:
+          event.mode === 'talk'
+            ? [
+                { type: 'speak', key: 'welcome' },
+                { type: 'listen', mode: 'story' },
+                { type: 'show', screen: 'story' },
+              ]
+            : [{ type: 'show', screen: 'story' }],
       }
 
     case 'restart':
@@ -189,11 +238,10 @@ export function step(state: DialogState, event: DialogEvent, schemes: Scheme[] =
         const followup: FollowUp = { field, answer: 'number', readBack: true }
         return {
           state: { ...state, profile, pendingReadback: null, screen: 'followup', currentFollowup: followup },
-          effects: [
-            { type: 'speak', key: `ask_again_${field}` },
-            { type: 'listen', mode: 'number' },
-            { type: 'show', screen: 'followup' },
-          ],
+          effects: voiceOrText(state.mode, 'followup', {
+            speak: { type: 'speak', key: `ask_again_${field}` },
+            listen: { type: 'listen', mode: 'number' },
+          }),
         }
       }
       if (state.screen === 'followup' && state.currentFollowup?.answer === 'yes_no') {
@@ -231,7 +279,10 @@ export function step(state: DialogState, event: DialogEvent, schemes: Scheme[] =
         // Only a recognised state/UT is accepted: an unrecognised answer must not be
         // stored as "somewhere else", because that would wrongly exclude state schemes.
         const region = findRegion(event.text)
-        if (!region) return { state, effects: [{ type: 'speak', key: 'location_unknown' }, { type: 'listen', mode: 'open' }] }
+        if (!region) {
+          const next = { ...state, notice: 'location_unknown' }
+          return { state: next, effects: retryEffects(next) }
+        }
         const profile: Profile = {
           ...state.profile,
           state: region.name,
@@ -243,7 +294,10 @@ export function step(state: DialogState, event: DialogEvent, schemes: Scheme[] =
 
       if (field === 'district') {
         const district = normalizeDistrict(event.text)
-        if (!district) return { state, effects: [{ type: 'speak', key: 'location_unknown' }, { type: 'listen', mode: 'open' }] }
+        if (!district) {
+          const next = { ...state, notice: 'location_unknown' }
+          return { state: next, effects: retryEffects(next) }
+        }
         const profile: Profile = {
           ...state.profile,
           district: district.value,
@@ -275,6 +329,8 @@ export function step(state: DialogState, event: DialogEvent, schemes: Scheme[] =
     }
 
     case 'recognitionFailed': {
+      // A voice-only recovery: in type mode there is nothing to retry by voice.
+      if (state.mode !== 'talk') return { state, effects: [] }
       const failures = state.lowConfidenceFailures + 1
       const next = { ...state, lowConfidenceFailures: failures }
       if (state.screen === 'story') {
@@ -296,6 +352,7 @@ export function step(state: DialogState, event: DialogEvent, schemes: Scheme[] =
     }
 
     case 'offTopicAnswer': {
+      if (state.mode !== 'talk') return { state, effects: [] }
       if (state.screen !== 'followup' && state.screen !== 'readback') return { state, effects: [] }
       const mode = state.screen === 'readback' ? 'yesno' : listenModeFor(state.currentFollowup!)
       return {
