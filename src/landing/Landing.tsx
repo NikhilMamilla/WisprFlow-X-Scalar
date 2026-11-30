@@ -603,10 +603,16 @@ export default function Landing() {
           </div>
           <div style={{ height: 600 }}>
             <ScrollStack
-              itemDistance={110}
-              itemStackDistance={22}
+              // itemDistance must cover the card's own height (20rem/320px) minus the
+              // stack offset, or the next card pins before the previous one finishes
+              // covering — leaving several cards' text visibly overlapping mid-scroll.
+              // itemStackDistance and dimAmount both need to be large enough that a
+              // covered card actually reads as "behind", not as cross-talking text.
+              itemDistance={340}
+              itemStackDistance={40}
               stackPosition={60}
-              baseScale={0.88}
+              baseScale={0.85}
+              dimAmount={0.75}
               smoothScroll={false}
             >
               {TECH_POINTS.map((point) => (
