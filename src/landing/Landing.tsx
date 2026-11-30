@@ -4,7 +4,6 @@ import Button from '../components/Button'
 import GooeyNav, { type GooeyNavItem } from '../components/GooeyNav'
 import { schemeBenefit, schemeName } from '../screens/localize'
 import { navigate } from '../router'
-import ScrollStack, { ScrollStackItem } from '../components/ScrollStack'
 import './Landing.css'
 
 // No `href` on any item: clicking scrolls via JS (see scrollToId), so the
@@ -600,28 +599,17 @@ export default function Landing() {
           <div className="lp-container">
             <h2 id="tech-title">Under the hood</h2>
             <p className="lp-section-lede">What the code actually does, not just what the screen shows.</p>
-          </div>
-          <div style={{ height: 600 }}>
-            <ScrollStack
-              // itemDistance must cover the card's own height (20rem/320px) minus the
-              // stack offset, or the next card pins before the previous one finishes
-              // covering — leaving several cards' text visibly overlapping mid-scroll.
-              // itemStackDistance and dimAmount both need to be large enough that a
-              // covered card actually reads as "behind", not as cross-talking text.
-              itemDistance={340}
-              itemStackDistance={40}
-              stackPosition={60}
-              baseScale={0.85}
-              dimAmount={0.75}
-              smoothScroll={false}
-            >
-              {TECH_POINTS.map((point) => (
-                <ScrollStackItem key={point.title}>
-                  <strong className="lp-tech-title">{point.title}</strong>
+            <div className="lp-tech-grid">
+              {TECH_POINTS.map((point, i) => (
+                <article key={point.title} className="lp-tech-card">
+                  <span className="lp-tech-number" aria-hidden="true">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <h3 className="lp-tech-title">{point.title}</h3>
                   <p className="lp-tech-body">{point.body}</p>
-                </ScrollStackItem>
+                </article>
               ))}
-            </ScrollStack>
+            </div>
           </div>
         </section>
 

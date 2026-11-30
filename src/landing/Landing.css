@@ -905,7 +905,36 @@
   }
 }
 
-/* ---------- Under the hood: ScrollStack (react-bits), cards pile as you scroll ---------- */
+/* ---------- Under the hood: a plain static grid, one card per fact.
+   A scroll-driven stacking effect lived here before; it depended on exact
+   card-height/viewport-width math and broke (overlapping, barely-dimmed
+   text) at some widths. Nothing here can overlap, at any viewport. ---------- */
+.lp-tech-grid {
+  position: relative;
+  display: grid;
+  gap: var(--sp-3);
+  margin-top: var(--sp-5);
+}
+
+.lp-tech-card {
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  padding: var(--sp-3);
+}
+
+.lp-tech-number {
+  display: block;
+  font-family: var(--font-accent);
+  font-style: italic;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--ink2);
+  font-weight: 700;
+  margin-bottom: var(--sp-1);
+}
+
 .lp-tech-title {
   display: block;
   font-size: var(--fs-h2);
@@ -917,6 +946,12 @@
   color: var(--ink2);
   max-width: 100%;
   font-size: var(--fs-body);
+}
+
+@media (min-width: 900px) {
+  .lp-tech-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 /* ---------- Proof: a full-width vertical rail, min-h-screen ---------- */
