@@ -71,21 +71,23 @@ function Card({
         </ul>
       )}
 
-      <details className="docs">
-        <summary>{t(lang, 'results_docs_toggle')}</summary>
+      <div className="docs">
+        <p className="docs-label">{t(lang, 'results_docs_toggle')}</p>
         <ul>
           {documentNames(scheme, lang).map((d) => (
             <li key={d}>{d}</li>
           ))}
         </ul>
-      </details>
-      <p className="checked-on">
-        {t(lang, 'checked_on')} {formatCheckedOn(scheme.verification.checkedOn)} ·{' '}
-        <a className="quiet-link" href={scheme.source_url} target="_blank" rel="noreferrer">
-          {t(lang, 'link_source')}
-        </a>
-      </p>
-      {!scheme.rules_verified && <span className="badge-unverified">{t(lang, 'badge_unverified')}</span>}
+      </div>
+      <div className="result-card-footer">
+        <p className="checked-on">
+          {t(lang, 'checked_on')} {formatCheckedOn(scheme.verification.checkedOn)} ·{' '}
+          <a className="quiet-link" href={scheme.source_url} target="_blank" rel="noreferrer">
+            {t(lang, 'link_source')}
+          </a>
+        </p>
+        {!scheme.rules_verified && <span className="badge-unverified">{t(lang, 'badge_unverified')}</span>}
+      </div>
     </div>
   )
 }

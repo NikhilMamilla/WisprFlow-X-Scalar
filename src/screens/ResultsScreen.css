@@ -34,9 +34,20 @@
 .result-card {
   margin-bottom: var(--sp-2);
   padding: var(--sp-2);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.result-card-footer {
+  margin-top: auto;
+  padding-top: var(--sp-1);
 }
 
 .result-card .pill {
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  padding: 6px var(--sp-1);
   margin-bottom: var(--sp-1);
 }
 
@@ -63,8 +74,7 @@
   padding-left: var(--sp-3);
 }
 
-/* documents and the "not eligible" group: native disclosure, 48px target */
-.docs summary,
+/* documents: always visible, so every card shows the same level of detail */
 .result-collapsed > summary {
   display: flex;
   align-items: center;
@@ -73,6 +83,17 @@
   font-weight: 600;
   color: var(--ink);
   cursor: pointer;
+}
+
+.docs {
+  margin-top: var(--sp-1);
+}
+
+.docs-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0 0 var(--sp-1);
 }
 
 .docs ul {
@@ -134,7 +155,7 @@
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: var(--sp-2);
-    align-items: start;
+    align-items: stretch;
   }
 
   .result-group > h2 {

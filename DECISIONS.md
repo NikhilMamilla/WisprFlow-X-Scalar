@@ -4,6 +4,23 @@ Architectural and product decisions that aren't obvious from the diff
 alone. Add a new entry below for anything a future session (or reviewer)
 would otherwise have to re-derive or re-litigate.
 
+## 2026-11-29 — The browser suite is a separate command, not part of `npm run gate`
+
+**Decision:** `npm run gate` stays type check → lint → unit suite → Docker build.
+The Playwright suite is `npm run e2e`, and `npm run gate:full` runs both.
+
+**Reason:** A gate should be runnable on a fresh clone by someone who knows nothing
+about the project. Playwright needs a ~150 MB Chromium download that `npm ci` does not
+perform, and takes about three minutes. Putting it in the gate turns the first command
+a reviewer runs into "browser executable not found" — a failure of the environment,
+not of the code, which is the worst possible first impression and a genuinely
+misleading one. Keeping them separate costs nothing: `gate:full` is the command this
+build was verified with, and it is documented next to the gate everywhere.
+
+**Consequences:** A reviewer can trust `npm run gate` to be fast and self-contained,
+and must run one more command to get the UI coverage. `docs/TESTING.md` says so in
+the command table, and the README repeats it.
+
 ## 2026-11-29 — The Scheme Explorer reads the catalogue; it never becomes a second one
 
 **Decision:** The explorer (`src/explore/`, `src/screens/ExploreScreen.tsx`) imports

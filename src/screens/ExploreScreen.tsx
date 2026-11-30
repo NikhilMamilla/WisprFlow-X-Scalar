@@ -8,10 +8,12 @@ import {
 } from '../core'
 import {
   EMPTY_FILTERS,
+  activeFilterCount,
   buildFacets,
   eligibilityBucket,
   exploreSchemes,
   resultsById,
+  type BucketState,
   type EligibilityBucket,
   type ExploreFilters,
   type ExploreSort,
@@ -37,13 +39,20 @@ const GROUP_KEY: Record<string, string> = {
   household: 'explore_label_group_household',
 }
 
-const BUCKET_KEY: Record<EligibilityBucket | 'not_evaluated' | 'not_needed', string> = {
+const BUCKET_KEY: Record<BucketState, string> = {
   eligible: 'explore_status_eligible',
   step: 'explore_status_step',
   more: 'explore_status_more',
   no: 'explore_status_no',
   not_needed: 'explore_status_not_needed',
   not_evaluated: 'explore_status_not_checked',
+}
+
+const BUCKET_TONE: Record<EligibilityBucket, string> = {
+  eligible: 'is-eligible',
+  step: 'is-step',
+  more: 'is-more',
+  no: 'is-no',
 }
 
 function categoryLabel(lang: StringLang, category: string | undefined): string {
@@ -105,10 +114,8 @@ function failureText(result: MatchResult, lang: StringLang): string[] {
 function StatusPill({ lang, result }: { lang: StringLang; result: MatchResult | undefined }) {
   const bucket = eligibilityBucket(result)
   if (bucket === 'not_evaluated') return null
-  const tone =
-    bucket === 'eligible' ? 'is-eligible' : bucket === 'step' ? 'is-step' : bucket === 'more' ? 'is-more' : bucket === 'not_needed' ? 'is-have' : 'is-no'
   return (
-    <span className={`explore-pill ${tone}`}>
+    <span className={`explore-pill ${bucket === 'not_needed' ? 'is-have' : BUCKET_TONE[bucket]}`}>
       {result?.status === 'qualifies' && !result.rules_verified
         ? t(lang, 'status_possible_confirm')
         : t(lang, BUCKET_KEY[bucket])}
@@ -373,10 +380,14 @@ export default function ExploreScreen({
     [filters, resultsMap, index, sort, lang],
   )
 
-  const activeCount =
-    filters.categories.length + filters.groups.length + (filters.scope === 'all' ? 0 : 1) + filters.eligibility.length
+  const activeCount = activeFilterCount(filters)
   const evaluated = results.length > 0
   const openScheme = openId ? SCHEMES.find((s) => s.id === openId) : undefined
+
+  // Every control changes one field of the same filter object.
+  function patch(next: Partial<ExploreFilters>) {
+    setFilters((current) => ({ ...current, ...next }))
+  }
 
   function toggle<T extends string>(list: T[], value: T): T[] {
     return list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
@@ -435,13 +446,13 @@ export default function ExploreScreen({
             type="search"
             value={filters.query}
             placeholder={t(lang, 'explore_search_placeholder')}
-            onChange={(event) => setFilters({ ...filters, query: event.target.value })}
+            onChange={(event) => patch({ query: event.target.value })}
           />
           {filters.query && (
             <button
               type="button"
               className="explore-search-clear"
-              onClick={() => setFilters({ ...filters, query: '' })}
+              onClick={() => patch({ query: '' })}
             >
               {t(lang, 'explore_search_clear')}
             </button>
@@ -494,7 +505,7 @@ export default function ExploreScreen({
                     <input
                       type="checkbox"
                       checked={filters.eligibility.includes(bucket)}
-                      onChange={() => setFilters({ ...filters, eligibility: toggle(filters.eligibility, bucket) })}
+                      onChange={() => patch({ eligibility: toggle(filters.eligibility, bucket) })}
                     />
                     <span>
                       {t(lang, BUCKET_KEY[bucket])} <em>{count}</em>
@@ -513,7 +524,7 @@ export default function ExploreScreen({
                   type="radio"
                   name="explore-scope"
                   checked={filters.scope === option.value}
-                  onChange={() => setFilters({ ...filters, scope: option.value })}
+                  onChange={() => patch({ scope: option.value })}
                 />
                 <span>
                   {option.value === 'central'
@@ -528,7 +539,7 @@ export default function ExploreScreen({
                 type="radio"
                 name="explore-scope"
                 checked={filters.scope === 'all'}
-                onChange={() => setFilters({ ...filters, scope: 'all' })}
+                onChange={() => patch({ scope: 'all' })}
               />
               <span>
                 {t(lang, 'explore_filter_scope_all')} <em>{facets.total}</em>
@@ -543,7 +554,7 @@ export default function ExploreScreen({
                 <input
                   type="checkbox"
                   checked={filters.categories.includes(option.value)}
-                  onChange={() => setFilters({ ...filters, categories: toggle(filters.categories, option.value) })}
+                  onChange={() => patch({ categories: toggle(filters.categories, option.value) })}
                 />
                 <span>
                   {categoryLabel(lang, option.value)} <em>{option.count}</em>
@@ -559,7 +570,7 @@ export default function ExploreScreen({
                 <input
                   type="checkbox"
                   checked={filters.groups.includes(option.value)}
-                  onChange={() => setFilters({ ...filters, groups: toggle(filters.groups, option.value) })}
+                  onChange={() => patch({ groups: toggle(filters.groups, option.value) })}
                 />
                 <span>
                   {groupLabel(lang, option.value)} <em>{option.count}</em>

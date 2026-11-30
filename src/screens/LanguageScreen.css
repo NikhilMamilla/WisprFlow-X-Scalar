@@ -48,10 +48,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 2px;
   width: 100%;
-  min-height: 72px;
-  padding: var(--sp-2) var(--sp-3);
+  height: 64px;
+  padding: 0 var(--sp-3);
   background: var(--cream);
   color: var(--ink);
   border: 2px solid var(--ink);
@@ -74,25 +75,44 @@
 }
 
 .language-button-word {
-  font-size: var(--fs-h2);
+  font-size: var(--fs-h3);
   font-weight: 700;
+  line-height: 1.2;
 }
 
 .language-button-sub {
-  font-size: var(--fs-meta);
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
   color: var(--lang-accent);
 }
 
-/* Short phones: drop the floating bubbles and logo so the whole screen fits. */
-@media (max-height: 700px) {
-  .language-screen .hello-bubbles,
+/* This is the one screen that must fit without scrolling (the fourth language
+   must be visible, not below the fold). It does not fit at 375x812 with the
+   decorations in flow, so they go first, then the spacing tightens. */
+@media (max-height: 860px) {
+  .language-screen .hello-bubbles {
+    display: none;
+  }
+  .language-content,
+  .language-buttons {
+    gap: var(--sp-1);
+  }
+}
+
+/* Short phones (SE-class, ~667px): the logo goes too, and the cards shrink a
+   little, but stay well above the 44px minimum target size. */
+@media (max-height: 760px) {
   .language-screen .language-logo {
     display: none;
   }
-  .language-content {
-    gap: var(--sp-1);
+  .tagline {
+    font-size: var(--fs-small);
+  }
+  .language-button {
+    height: 56px;
+    padding: 0 var(--sp-2);
   }
 }

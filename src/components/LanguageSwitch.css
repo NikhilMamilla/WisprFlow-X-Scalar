@@ -23,3 +23,13 @@
   color: var(--ink);
   border-color: var(--ink);
 }
+
+/* Four pills have to stay on one row down to 320px: wrapping pushes "English"
+   onto its own line and costs a whole row of vertical space on the first screen
+   a phone user sees. Height stays 44px, so the tap target rule still holds. */
+@media (max-width: 400px) {
+  .language-switch-btn {
+    padding: 4px 8px;
+    font-size: 0.875rem;
+  }
+}

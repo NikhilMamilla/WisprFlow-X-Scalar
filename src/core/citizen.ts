@@ -144,6 +144,7 @@ const FIELD_LABEL: Record<ProfileField, string> = {
   worked_90_days_construction: '90 days of construction work',
   dependants: 'the number of people who depend on you',
   state: 'your state',
+  place_name: 'your city or town',
   district: 'your district',
 }
 
@@ -525,6 +526,7 @@ const QUESTION_TEXT: Record<ProfileField, { text: string; help: string | null; i
   },
   dependants: { text: 'How many people depend on your income?', help: null, input: 'number', group: 'about_you', validation: { min: 0, max: 50, integer: true } },
   state: { text: 'Which state do you live in?', help: null, input: 'choice', group: 'your_home', validation: { options: REGIONS.map((r) => r.name) } },
+  place_name: { text: 'Which city or town do you live in?', help: null, input: 'text', group: 'your_home' },
   district: { text: 'Which district do you live in?', help: null, input: 'text', group: 'your_home' },
   urban_or_rural: { text: 'Do you live in a town or city?', help: null, input: 'yes_no', group: 'your_home' },
   occupation: {
@@ -557,6 +559,7 @@ const QUESTION_ORDER: ProfileField[] = [
   'occupation',
   'urban_or_rural',
   'state',
+  'place_name',
   'district',
   'has_bank_account',
   'has_aadhaar',

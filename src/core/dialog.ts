@@ -180,7 +180,10 @@ function advance(stateIn: DialogState, schemes: Scheme[] = SCHEMES): StepResult 
   }
   const results = matchSchemes(state.profile, schemes)
   const followup = pickNextFollowUp(state.profile, results, state.asked)
-  if (followup) return toFollowup(state, followup)
+  // Keep state.results current on every step, not only once the screen reaches
+  // 'results': a location answer can resolve a scheme's status (e.g. "not
+  // applicable" outside its state) well before the interview itself is done.
+  if (followup) return toFollowup({ ...state, results }, followup)
   return {
     state: { ...state, screen: 'results', currentFollowup: null, pendingReadback: null, results },
     // Results are read aloud in talk mode; type mode is silent throughout.
@@ -292,6 +295,22 @@ export function step(state: DialogState, event: DialogEvent, schemes: Scheme[] =
         return go({ ...state, profile, asked: [...state.asked, 'state'], currentFollowup: null })
       }
 
+      if (field === 'place_name') {
+        // Free text, never validated against a list: there is no master list of
+        // every city/town, unlike state (REGIONS) and district (per-state lists).
+        const trimmed = event.text.trim()
+        if (!trimmed) {
+          const next = { ...state, notice: 'location_unknown' }
+          return { state: next, effects: retryEffects(next) }
+        }
+        const profile: Profile = {
+          ...state.profile,
+          place_name: trimmed,
+          evidence: { ...state.profile.evidence, place_name: event.text },
+        }
+        return go({ ...state, profile, asked: [...state.asked, 'place_name'], currentFollowup: null })
+      }
+
       if (field === 'district') {
         const district = normalizeDistrict(event.text)
         if (!district) {
@@ -311,13 +330,14 @@ export function step(state: DialogState, event: DialogEvent, schemes: Scheme[] =
 
     case 'locationCorrection': {
       // Correcting location must re-evaluate, not reset unrelated answers: only the
-      // two location fields and their "already asked" marks are cleared.
+      // three location fields and their "already asked" marks are cleared.
       const evidence = { ...state.profile.evidence }
       delete evidence.state
+      delete evidence.place_name
       delete evidence.district
-      const profile: Profile = { ...state.profile, state: null, district: null, evidence }
-      const asked = state.asked.filter((f) => f !== 'state' && f !== 'district')
-      const locked = state.locked.filter((f) => f !== 'state' && f !== 'district')
+      const profile: Profile = { ...state.profile, state: null, place_name: null, district: null, evidence }
+      const asked = state.asked.filter((f) => f !== 'state' && f !== 'place_name' && f !== 'district')
+      const locked = state.locked.filter((f) => f !== 'state' && f !== 'place_name' && f !== 'district')
       return go({ ...state, profile, asked, locked, currentFollowup: null, pendingReadback: null })
     }
 

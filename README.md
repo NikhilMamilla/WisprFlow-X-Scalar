@@ -4,11 +4,15 @@
 
 A voice-first (or type-first) government-scheme finder for India's informal workers.
 The worker chooses a language and whether they want to talk or type, tells the app
-about their life, answers at most four short follow-ups, and gets back the schemes
+about their life, answers at most eight short follow-ups, and gets back the schemes
 to chase first — with the exact rule that matched or failed, the official source,
 and a printable sheet of what to carry.
 
 Built for Scaler × Wispr Flow "India Runs on Voice", Round 2 · Team Abhyudaya.
+
+Submitting or reviewing? [`docs/SUBMISSION.md`](docs/SUBMISSION.md) is the one-page
+brief: problem, what is actually engineered, transparency, and a four-minute demo
+script. [`docs/README.md`](docs/README.md) indexes every other document.
 
 ---
 
@@ -42,7 +46,7 @@ Two things make it different from another scheme directory:
 ## How it works
 
 ```
-Language -> Talk or Type -> Your story -> Up to 4 follow-ups -> Results -> Printed sheet
+Language -> Talk or Type -> Your story -> Up to 8 follow-ups -> Results -> Printed sheet
                                                                      \-> All schemes (search, filter, read)
 ```
 
@@ -239,14 +243,37 @@ None are required. `.env.example` documents the single optional one:
 Eligibility never depends on an LLM. The endpoint exists only as a documented
 extension point and is not on any user path.
 
+## Deployment
+
+The app is a static build behind a 40-line Express server, so any container host
+works. There is nothing to configure and nothing to migrate.
+
+| Target | How |
+| --- | --- |
+| Docker (anywhere) | `docker build -t haq-bolo . && docker run -p 3000:3000 haq-bolo` |
+| Compose | `docker compose up` |
+| Render | The included `render.yaml` blueprint builds the Dockerfile and health-checks `/healthz` |
+| Any static host | Serve `dist/`; the app is client-side routed, so rewrite unknown paths to `index.html` (`/explore` and `/about` are real entries) |
+
+The server reads `PORT` (default `3000`) and answers `GET /healthz` with `200 ok` for
+load balancers. Health check paths are `/healthz`, never `/`, so a check cannot pass on
+a half-deployed static directory.
+
 ## Testing
 
 ```
 npx tsc -b              # type check
 npm test                # unit + integration
-npx playwright test     # real Chromium, simulated speech APIs
-npm run gate            # type check + unit suite + Docker build
+npm run e2e             # real Chromium, simulated speech APIs
+npm run gate            # type check + lint + unit suite + Docker build
+npm run gate:full       # the gate plus the browser suite
 ```
+
+The browser suite is deliberately **not** inside `npm run gate`: it needs a Chromium
+download (`npx playwright install chromium`) and three minutes, and a gate that fails
+on a fresh clone with "browser executable not found" teaches a reviewer nothing. The
+default gate is self-contained; `gate:full` is what this build was verified with, and
+`docs/TESTING.md` records the reasoning.
 
 The browser suite covers language → mode → journey in all four languages, asserts
 that type mode never constructs a recognizer or speaks, drives the awkward

@@ -406,12 +406,6 @@ export default function Landing() {
               <Button variant="primary" href="/start" onClick={goToStart} className="lp-cta">
                 Find schemes for me
               </Button>
-              <ul className="lp-trust" aria-label="What to expect">
-                <li>No account needed</li>
-                <li>Works without a microphone</li>
-                <li>Source on every match</li>
-                <li>Voice in your language</li>
-              </ul>
             </div>
             <div className="lp-hero-art">
               <img src="/Landing-Hero.png" alt="A worker checking their eligibility for health insurance, worker welfare and pension support on their phone" />
@@ -607,14 +601,22 @@ export default function Landing() {
             <h2 id="tech-title">Under the hood</h2>
             <p className="lp-section-lede">What the code actually does, not just what the screen shows.</p>
           </div>
-          <ScrollStack useWindowScroll itemDistance={110} itemStackDistance={22} stackPosition="18%" baseScale={0.88}>
-            {TECH_POINTS.map((point) => (
-              <ScrollStackItem key={point.title}>
-                <strong className="lp-tech-title">{point.title}</strong>
-                <p className="lp-tech-body">{point.body}</p>
-              </ScrollStackItem>
-            ))}
-          </ScrollStack>
+          <div style={{ height: 600 }}>
+            <ScrollStack
+              itemDistance={110}
+              itemStackDistance={22}
+              stackPosition={60}
+              baseScale={0.88}
+              smoothScroll={false}
+            >
+              {TECH_POINTS.map((point) => (
+                <ScrollStackItem key={point.title}>
+                  <strong className="lp-tech-title">{point.title}</strong>
+                  <p className="lp-tech-body">{point.body}</p>
+                </ScrollStackItem>
+              ))}
+            </ScrollStack>
+          </div>
         </section>
 
         <section className="lp-band lp-band-night lp-proof" id="proof-title" aria-label="Proof, not promises">

@@ -29,22 +29,33 @@ function send(state: DialogState, event: DialogEvent, schemes: Scheme[] = SCHEME
   return step(state, event, schemes).state
 }
 
-// Age 30 in the story, confirmed at read-back, then whatever question comes next.
+// Age 30 in the story, confirmed at read-back, then the mandatory occupation/
+// urban-or-rural/Aadhaar questions answered out of the way (they're now asked
+// before geography regardless of which schemes are open), then whatever
+// location question comes next.
 function afterReadback(schemes: Scheme[]): DialogState {
   let state = send(send(initialState(), { type: 'languagePicked', lang: 'hinglish' }, schemes), { type: 'modePicked', mode: 'talk' }, schemes)
   state = send(state, { type: 'storyDone', transcript: 'main 30 saal ka hoon' }, schemes)
   expect(state.screen).toBe('readback')
-  return send(state, { type: 'yesNoAnswer', value: 'yes' }, schemes)
+  state = send(state, { type: 'yesNoAnswer', value: 'yes' }, schemes)
+  while (state.screen === 'followup' && state.currentFollowup && state.currentFollowup.field !== 'state' && state.currentFollowup.field !== 'district') {
+    const field = state.currentFollowup.field
+    state = field === 'occupation' ? send(state, { type: 'textAnswer', text: 'main auto chalata hoon' }, schemes) : send(state, { type: 'yesNoAnswer', value: 'yes' }, schemes)
+  }
+  return state
 }
 
 describe('when the app asks for a location', () => {
   it('never asks for a state when every scheme is national', () => {
+    // The bundled catalogue has one state scheme (see the test below), so this
+    // must filter to central-only schemes to actually exercise "every scheme is national".
+    const centralOnly = SCHEMES.filter((scheme) => scheme.geography.scope === 'central')
     const profile = emptyProfile()
     const asked: ProfileField[] = []
-    for (let q = pickNextFollowUp(profile, matchSchemes(profile), asked); q; ) {
+    for (let q = pickNextFollowUp(profile, matchSchemes(profile, centralOnly), asked); q; ) {
       asked.push(q.field)
       if (asked.length >= MAX_FOLLOWUPS) break
-      q = pickNextFollowUp(profile, matchSchemes(profile), asked)
+      q = pickNextFollowUp(profile, matchSchemes(profile, centralOnly), asked)
     }
     expect(asked).not.toContain('state')
     expect(asked).not.toContain('district')
@@ -73,8 +84,10 @@ describe('when the app asks for a location', () => {
   })
 
   it('asks for a district only after the state is known', () => {
-    const results = matchSchemes({ ...emptyProfile(), age: 30 }, [hyderabad])
-    const asked = pickNextFollowUp({ ...emptyProfile(), age: 30 }, results, [])
+    // Mandatory personal fields already answered, so this isolates the geography order.
+    const profile: Profile = { ...emptyProfile(), age: 30, occupation: 'other', urban_or_rural: 'urban', has_aadhaar: true }
+    const results = matchSchemes(profile, [hyderabad])
+    const asked = pickNextFollowUp(profile, results, [])
     expect(asked?.field).toBe('state') // not district
   })
 })
@@ -85,8 +98,15 @@ describe('answering the location question', () => {
     expect(state.screen).toBe('followup')
     expect(state.currentFollowup?.field).toBe('state')
 
-    const next = send(state, { type: 'textAnswer', text: 'Telangana' }, [telangana])
-    expect(next.profile.state).toBe('Telangana')
+    const withState = send(state, { type: 'textAnswer', text: 'Telangana' }, [telangana])
+    expect(withState.profile.state).toBe('Telangana')
+    expect(withState.results[0].status).toBe('qualifies') // already resolved, even mid-interview
+
+    // City/town name and district are now mandatory too, once the state is known.
+    expect(withState.currentFollowup?.field).toBe('place_name')
+    const withPlace = send(withState, { type: 'textAnswer', text: 'Hyderabad city' }, [telangana])
+    expect(withPlace.currentFollowup?.field).toBe('district')
+    const next = send(withPlace, { type: 'textAnswer', text: 'Hyderabad' }, [telangana])
     expect(next.screen).toBe('results')
     expect(next.results[0].status).toBe('qualifies')
   })
@@ -114,16 +134,19 @@ describe('answering the location question', () => {
 
   it('asks for a district after the state, then settles the scheme', () => {
     const withState = send(afterReadback([hyderabad]), { type: 'textAnswer', text: 'Telangana' }, [hyderabad])
-    expect(withState.currentFollowup?.field).toBe('district')
+    expect(withState.currentFollowup?.field).toBe('place_name')
+    const withPlace = send(withState, { type: 'textAnswer', text: 'Hyderabad city' }, [hyderabad])
+    expect(withPlace.currentFollowup?.field).toBe('district')
 
-    const done = send(withState, { type: 'textAnswer', text: 'Hyderabad district' }, [hyderabad])
+    const done = send(withPlace, { type: 'textAnswer', text: 'Hyderabad district' }, [hyderabad])
     expect(done.profile.district).toBe('Hyderabad')
     expect(done.results[0].status).toBe('qualifies')
   })
 
   it('treats the wrong district as not applicable', () => {
     const withState = send(afterReadback([hyderabad]), { type: 'textAnswer', text: 'Telangana' }, [hyderabad])
-    const done = send(withState, { type: 'textAnswer', text: 'Warangal' }, [hyderabad])
+    const withPlace = send(withState, { type: 'textAnswer', text: 'Hyderabad city' }, [hyderabad])
+    const done = send(withPlace, { type: 'textAnswer', text: 'Warangal' }, [hyderabad])
     expect(done.results[0].status).toBe('not_applicable')
   })
 
@@ -136,7 +159,7 @@ describe('answering the location question', () => {
     expect(skipped.results[0].failed).toEqual([])
   })
 
-  it('keeps the four-question cap even when geography is in play', () => {
+  it('keeps the follow-up cap even when geography is in play', () => {
     let state = send(send(initialState(), { type: 'languagePicked', lang: 'hinglish' }, [telangana]), { type: 'modePicked', mode: 'talk' }, [telangana])
     state = send(state, { type: 'storyDone', transcript: 'pata nahi' }, [telangana])
     for (let i = 0; i < 20 && state.screen === 'followup'; i++) {
@@ -167,8 +190,9 @@ describe('correcting the location', () => {
   })
 
   it('drops the old district when a new state is given', () => {
-    const withDistrict = send(afterReadback([hyderabad]), { type: 'textAnswer', text: 'Telangana' }, [hyderabad])
-    const done = send(withDistrict, { type: 'textAnswer', text: 'Hyderabad' }, [hyderabad])
+    const withState = send(afterReadback([hyderabad]), { type: 'textAnswer', text: 'Telangana' }, [hyderabad])
+    const withPlace = send(withState, { type: 'textAnswer', text: 'Hyderabad city' }, [hyderabad])
+    const done = send(withPlace, { type: 'textAnswer', text: 'Hyderabad' }, [hyderabad])
     expect(done.profile.district).toBe('Hyderabad')
 
     const corrected = send(done, { type: 'locationCorrection' }, [hyderabad])

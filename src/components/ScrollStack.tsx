@@ -200,7 +200,7 @@ export default function ScrollStack({
         const depth = depths[i]
         const lean = Math.min(depth, 1)
         const scale = Math.max(Math.min(settings.baseScale, 1), 1 - depth * settings.itemScale)
-        const tilt = lean * settings.tiltAmount
+        const tilt = -lean * settings.tiltAmount
         const turn = lean * settings.rotationAmount * (i % 2 ? -1 : 1)
         const blur = depth * settings.blurAmount
         const dim = 1 - Math.pow(1 - dimStep, depth)

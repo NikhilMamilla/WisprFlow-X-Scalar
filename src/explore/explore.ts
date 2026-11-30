@@ -14,11 +14,16 @@ export type ExploreSort = 'relevance' | 'name' | 'category'
 // actually ask themselves, and each one maps to a real engine state.
 export type EligibilityBucket = 'eligible' | 'step' | 'more' | 'no'
 
+// Every scheme ends up in exactly one of these once a profile is evaluated.
+// 'not_evaluated' means we never asked; 'not_needed' means the citizen already has
+// it. Neither is ever counted as a match by a filter.
+export type BucketState = EligibilityBucket | 'not_evaluated' | 'not_needed'
+
 export interface ExploreFilters {
   query: string
   categories: string[]
   groups: string[]
-  scope: 'all' | 'central' | (string & {}) // 'all', 'central', or a state name
+  scope: string // 'all', 'central', or a state name
   eligibility: EligibilityBucket[]
 }
 
@@ -44,7 +49,6 @@ export interface Facets {
   scopes: Option[] // 'central' plus one entry per state that actually appears
   eligibility: Option[] // present only when a profile has been evaluated
   fullyVerified: number
-  states: string[]
 }
 
 function countOptions(values: string[]): Option[] {
@@ -55,7 +59,7 @@ function countOptions(values: string[]): Option[] {
     .map(([value, count]) => ({ value, count }))
 }
 
-export function eligibilityBucket(result: MatchResult | undefined): EligibilityBucket | 'not_evaluated' | 'not_needed' {
+export function eligibilityBucket(result: MatchResult | undefined): BucketState {
   if (!result) return 'not_evaluated'
   switch (result.status) {
     case 'qualifies':
@@ -95,7 +99,6 @@ export function buildFacets(schemes: Scheme[], results: ReadonlyMap<string, Matc
     ].filter((option) => option.count > 0),
     eligibility: countOptions(bucketsOf(schemes, results)),
     fullyVerified: schemes.filter((s) => s.verification.status === 'VERIFIED').length,
-    states,
   }
 }
 
@@ -156,10 +159,9 @@ export function exploreSchemes(
     list.sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
   } else if (sort === 'category') {
     list.sort((a, b) => (a.category ?? '').localeCompare(b.category ?? '') || nameOf(a).localeCompare(nameOf(b)))
-  } else if (query) {
-    // rankSchemes already ordered the list; filtering kept that order.
-  } else if (results.size > 0) {
-    // No query and a profile: the closest matches come first, then the rest.
+  } else if (!query && results.size > 0) {
+    // With no query, the ranking is the engine's: closest matches first. A query
+    // already left the list in relevance order, and filtering kept that order.
     const order: Record<string, number> = { eligible: 0, step: 1, more: 2, not_needed: 3, no: 4, not_evaluated: 5 }
     list.sort((a, b) => {
       const ra = order[eligibilityBucket(results.get(a.id))] ?? 9

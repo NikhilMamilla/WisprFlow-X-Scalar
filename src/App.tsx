@@ -19,6 +19,9 @@ function usePath(): string {
 // own screens and stays the only place that collects a profile.
 function App() {
   const path = usePath()
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [path])
   if (path === '/diagnostic') return <DiagnosticPage />
   if (path.startsWith('/about')) return <AboutPage />
   if (path.startsWith('/explore')) return <ExplorePage />

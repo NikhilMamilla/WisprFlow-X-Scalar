@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { initialState, step, type DialogEvent, type DialogState } from './dialog'
+import { MAX_FOLLOWUPS } from './followups'
 
 function send(state: DialogState, event: DialogEvent): DialogState {
   return step(state, event).state
@@ -29,7 +30,7 @@ function driveToResults(state: DialogState, maxSteps = 20): DialogState {
 }
 
 describe('dialog reducer', () => {
-  it('the demo story reaches results, with age read back and locked, within the 4-question cap', () => {
+  it('the demo story reaches results, with age read back and locked, within the follow-up cap', () => {
     let state = startTalk()
     expect(state.screen).toBe('story')
 
@@ -45,7 +46,7 @@ describe('dialog reducer', () => {
     state = driveToResults(state)
     expect(state.screen).toBe('results')
     expect(state.locked).toContain('age') // age was read back and confirmed along the way
-    expect(state.asked.length).toBeLessThanOrEqual(4)
+    expect(state.asked.length).toBeLessThanOrEqual(MAX_FOLLOWUPS)
     expect(state.results.length).toBeGreaterThan(0)
   })
 
@@ -87,14 +88,14 @@ describe('dialog reducer', () => {
     expect(state.profile.age).toBe(40) // the new "50" is ignored
   })
 
-  it('never asks more than 4 follow-up questions, even from a profile with nothing extracted', () => {
+  it('never asks more follow-up questions than the cap, even from a profile with nothing extracted', () => {
     let state = startTalk()
     state = send(state, { type: 'storyDone', transcript: 'pata nahi kya bataun' })
     expect(state.screen).toBe('followup')
 
     state = driveToResults(state)
     expect(state.screen).toBe('results')
-    expect(state.asked.length).toBeLessThanOrEqual(4)
+    expect(state.asked.length).toBeLessThanOrEqual(MAX_FOLLOWUPS)
   })
 
   it('a contradiction in the story goes to the conflict screen, and picking a value locks it', () => {

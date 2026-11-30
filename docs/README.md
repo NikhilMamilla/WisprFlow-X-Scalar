@@ -10,6 +10,7 @@ mistaken for a description of the shipping product.
 | Document | What it covers |
 | --- | --- |
 | [`../README.md`](../README.md) | what Haq Bolo is, the user journey, the stack, how to run and test it |
+| [`SUBMISSION.md`](SUBMISSION.md) | the judge-facing brief: problem, innovation, engineering depth, transparency, four-minute demo, limitations |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | data model, dialog state machine, rule engine, matching, speech lifecycle, diagrams |
 | [`TESTING.md`](TESTING.md) | the four test layers, what each one can and cannot prove, the exact commands |
 | [`MANUAL_TESTS.md`](MANUAL_TESTS.md) | the human script for real-device microphone checks, and what has not been checked yet |

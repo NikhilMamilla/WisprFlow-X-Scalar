@@ -7,5 +7,6 @@ dist/
 .DS_Store
 CLAUDE.md
 test-results/
+e2e/report/
 e2e/screenshots/
 e2e/inspection/

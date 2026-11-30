@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { SCHEMES, buildSearchIndex, type MatchResult, type MatchStatus } from '../core'
 import {
   EMPTY_FILTERS,
+  activeFilterCount,
   buildFacets,
   eligibilityBucket,
   exploreSchemes,
@@ -21,7 +22,9 @@ describe('explorer facets', () => {
     expect(facets.total).toBe(7)
     expect(facets.central).toBe(6)
     expect(facets.stateSchemes).toBe(1)
-    expect(facets.states).toEqual(['Telangana'])
+    // The scope options are the catalogue's own geography: every central scheme,
+    // then one entry per state that actually appears.
+    expect(facets.scopes.map((s) => s.value)).toEqual(['central', 'Telangana'])
     expect(facets.categories.map((c) => c.value).sort()).toEqual([
       'entrepreneurship',
       'financial_inclusion',
@@ -51,6 +54,16 @@ describe('explorer facets', () => {
     expect(buckets.find((b) => b.value === 'step')?.count).toBe(1)
     expect(buckets.find((b) => b.value === 'more')?.count).toBe(1)
     expect(buckets.find((b) => b.value === 'no')?.count).toBe(1)
+  })
+})
+
+describe('active filter count', () => {
+  it('counts one per chosen value and one for a narrowed scope', () => {
+    expect(activeFilterCount(EMPTY_FILTERS)).toBe(0)
+    expect(activeFilterCount({ ...EMPTY_FILTERS, categories: ['insurance'] })).toBe(1)
+    expect(activeFilterCount({ ...EMPTY_FILTERS, categories: ['insurance'], scope: 'central' })).toBe(2)
+    // The query is not a filter: it has its own clear button.
+    expect(activeFilterCount({ ...EMPTY_FILTERS, query: 'pension' })).toBe(0)
   })
 })
 

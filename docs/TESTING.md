@@ -6,7 +6,7 @@ Four layers, deliberately separated. A lower layer never claims to cover a highe
 | --- | --- | --- | --- |
 | Unit / integration (Vitest, Node) | `npm test` | the reducer, extractor, matcher, rules, geography, catalogue validation, localization, and the answer-listener state machine | anything about a browser |
 | Type check | `npx tsc -b` | the whole app, tests and scripts compile | runtime behaviour |
-| Browser (Playwright, real Chromium) | `npx playwright test` | the real UI renders and the real journey completes, with a **simulated** recognizer and synthesizer | that a person's voice is recognised |
+| Browser (Playwright, real Chromium) | `npm run e2e` | the real UI renders and the real journey completes, with a **simulated** recognizer and synthesizer | that a person's voice is recognised |
 | Real device (human) | `docs/MANUAL_TESTS.md` | that speech recognition and speech output work on this phone, in this room, in this language | nothing automated |
 
 ## Unit and integration tests
@@ -42,7 +42,25 @@ npx vitest run src/core/mode.test.ts
 npx vitest run src/voice/answer.test.ts
 ```
 
-`npm run gate` = type check + the full unit suite + a Docker build.
+## The gate, and why the browser suite is not inside it
+
+| Command | Runs | Needs |
+| --- | --- | --- |
+| `npm run gate` | type check → lint → full unit suite → Docker build | Node and Docker |
+| `npm run e2e` | the Playwright suite against a dev server | Node and a Chromium download (`npx playwright install chromium`) |
+| `npm run gate:full` | `gate` plus `e2e` | both of the above |
+
+**Decision:** the browser suite is *not* part of `npm run gate`. A gate has to be
+the thing anyone can run on a fresh clone without knowing anything, and Playwright
+adds two things that break exactly that: a ~150 MB browser binary that is not
+installed by `npm ci`, and three minutes of runtime. A judge or a CI job that runs
+`npm run gate` and hits "browser executable not found" learns nothing about the
+code. So the default gate stays fast and self-contained, and the real-browser
+coverage is one documented command away — `npm run gate:full`, which is what this
+repository was verified with.
+
+The gate still refuses a red build: `docker build` runs `npm run build`, which runs
+`tsc -b` before Vite.
 
 ## Browser tests (Playwright)
 

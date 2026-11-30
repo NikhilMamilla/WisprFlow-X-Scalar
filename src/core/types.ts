@@ -24,6 +24,7 @@ export const PROFILE_FIELDS = [
   ...BOOLEAN_FIELDS,
   'dependants',
   'state',
+  'place_name',
   'district',
 ] as const
 export type ProfileField = (typeof PROFILE_FIELDS)[number]
@@ -42,6 +43,7 @@ export interface Profile {
   worked_90_days_construction: boolean | null
   dependants: number | null
   state: string | null // canonical state/UT name once recognised
+  place_name: string | null // user's own city/town spelling; never validated against a list
   district: string | null // user's own district spelling; never guessed
   evidence: Partial<Record<ProfileField, string>> // the user's exact words per field
 }
@@ -62,6 +64,7 @@ export function emptyProfile(): Profile {
     worked_90_days_construction: null,
     dependants: null,
     state: null,
+    place_name: null,
     district: null,
     evidence: {},
   }
@@ -89,6 +92,7 @@ export const PROFILE_JSON_SCHEMA = {
     worked_90_days_construction: nullableBool,
     dependants: { type: ['integer', 'null'], minimum: 0 },
     state: { type: ['string', 'null'] },
+    place_name: { type: ['string', 'null'] },
     district: { type: ['string', 'null'] },
     evidence: {
       type: 'object',

@@ -99,6 +99,11 @@ export const STRINGS: Record<string, Entry> = {
     hi: 'आप किस राज्य में रहते हैं?',
     te: 'మీరు ఏ రాష్ట్రంలో నివసిస్తున్నారు?', // NEEDS NATIVE TELUGU REVIEW
   },
+  followup_place_name: {
+    hinglish: 'Aap kis shahar ya gaon mein rehte hain?',
+    hi: 'आप किस शहर या गाँव में रहते हैं?',
+    te: 'మీరు ఏ నగరం లేదా గ్రామంలో నివసిస్తున్నారు?', // NEEDS NATIVE TELUGU REVIEW
+  },
   followup_district: {
     hinglish: 'Aap kis district mein rehte hain?',
     hi: 'आप किस ज़िले में रहते हैं?',
@@ -357,6 +362,7 @@ export const STRINGS: Record<string, Entry> = {
   chip_month_suffix: { hinglish: '/mahina', hi: '/महीना', te: '/నెల' }, // NEEDS NATIVE TELUGU REVIEW
   chip_dependants: { hinglish: 'Parivar', hi: 'परिवार', te: 'కుటుంబం' }, // NEEDS NATIVE TELUGU REVIEW
   chip_state: { hinglish: 'Rajya', hi: 'राज्य', te: 'రాష్ట్రం' }, // NEEDS NATIVE TELUGU REVIEW
+  chip_city_town: { hinglish: 'Shahar/Gaon', hi: 'शहर/गाँव', te: 'నగరం/గ్రామం' }, // NEEDS NATIVE TELUGU REVIEW
   chip_district: { hinglish: 'Zila', hi: 'ज़िला', te: 'జిల్లా' }, // NEEDS NATIVE TELUGU REVIEW
   chip_occupation: { hinglish: 'Kaam', hi: 'काम', te: 'పని' }, // NEEDS NATIVE TELUGU REVIEW
   chip_place: { hinglish: 'Jagah', hi: 'जगह', te: 'ప్రాంతం' }, // NEEDS NATIVE TELUGU REVIEW
